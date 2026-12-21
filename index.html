@@ -534,10 +534,10 @@ function exchange(A,Tg,how,real){
 function getTarget(k,o,att){
  const c=cityAtCenter(k);if(c&&c.o!==o)return{dist:{city:c,d:c,center:true}};
  const e=encAt(k);if(e&&e.o!==o&&e.enc.hp>0)return{dist:{city:e,d:e.enc,center:false}};
- const pf=att&&atkKind(att)!=='melee'?S.units.filter(f=>isAir(f)&&f.patrol&&f.o!==o&&patrolKey(f)===k).sort((a,b)=>D(b).cs-D(a).cs)[0]:null;
+ const pf=att&&isAir(att)?S.units.filter(f=>isAir(f)&&f.patrol&&f.o!==o&&patrolKey(f)===k).sort((a,b)=>D(b).cs-D(a).cs)[0]:null;
  if(pf&&cls(att)==='fighter')return{u:pf,patrol:true};// a fighter must dogfight the patrolling plane, never the unit beneath
  const m=milAt(k);if(m&&m.o!==o)return{u:m};
- if(pf)return{u:pf,patrol:true};// empty tile: bombers and ground ranged units hit the patrolling plane
+ if(pf)return{u:pf,patrol:true};// empty tile: a bomber hits the patrolling plane (ground ranged/siege units cannot target aircraft)
  if(att&&att.t==='spec_ops'){const s=unitsAt(k).find(x=>x.o!==o&&cls(x)==='support');if(s)return{u:s,soft:true}}
  return null}
 
@@ -709,7 +709,7 @@ function computeOpts(){
  }else if(ui.city){
   const c=S.cities.find(x=>x.id===ui.city.id);if(!c||!canActCity(c))return o;const dd=ui.city.d==='enc'?c.enc:c;
   if(!dd||dd.struck||dd.hp<=0||dd.p)return o;
-  for(const k in S.tiles){if(dk(k,K(dd.q,dd.r))>R.cityRange)continue;const m=milAt(k);if(m&&m.o!==c.o)o.atk.set(k,{how:'strike',from:K(dd.q,dd.r)})}
+  for(const k in S.tiles){if(dk(k,K(dd.q,dd.r))>R.cityRange)continue;if(cityTargetAt(k,c.o))o.atk.set(k,{how:'strike',from:K(dd.q,dd.r)})}
  }
  return o}
 function canActCity(c){return true}
@@ -799,8 +799,11 @@ function airStrike(u,k){
  u.acted=true;u.atk=0;// a patrolling fighter stays on patrol after striking
  if(u.hp<=0){removeUnit(u);parts.push(D(u).n+' shot down')}
  push(`${nm(u)} air strike: `+parts.join(' · '))}
+/* What a city / encampment strike hits on tile k: the enemy land unit, or (no land unit) a patrolling enemy fighter.
+   Player testing (CivFanatics, GS): ranged city attacks can damage a deployed fighter within 2 tiles; land ranged and siege units cannot target aircraft. */
+function cityTargetAt(k,o){const m=milAt(k);if(m&&m.o!==o)return m;return S.units.filter(f=>isAir(f)&&f.patrol&&f.o!==o&&patrolKey(f)===k).sort((a,b)=>D(b).cs-D(a).cs)[0]||null}
 function cityStrike(c,dname,k){
- const dd=dname==='enc'?c.enc:c;const m=milAt(k);if(!m)return;
+ const dd=dname==='enc'?c.enc:c;const m=cityTargetAt(k,c.o);if(!m)return;
  const ex=exchange({dist:{city:c,d:dd,center:dname!=='enc'}},{u:m},'strike',true);
  m.hp-=ex.defDmg;dd.struck=true;let msg=`${c.name}${dname==='enc'?' Encampment':''} strikes ${nm(m)}: −${ex.defDmg}`;
  if(m.hp<=0){removeUnit(m);msg+=' · destroyed'}
@@ -1538,7 +1541,7 @@ function previewEl(u,k,info){
  box.append(vsEl({u},Tg,ex,KIND[info.how]||info.how,[info.from!==posKey(u)?'Moves to '+info.from+' first.':isAir(u)&&info.from!==ukey(u)?'Strikes from its patrol tile '+info.from+'.':'',ex.wf&&ex.wf!==1&&Tg.dist&&Tg.dist.d.walls>0?`${Math.round(ex.wf*100)}% damage vs walls (raw ${ex.raw}).`:'',rng].filter(Boolean).join(' ')));
  return box}
 function previewCity(c,dd,enc,k){
- const m=milAt(k);const at={dist:{city:c,d:dd,center:!enc}};const ex=exchange(at,{u:m},'strike',false);
+ const m=cityTargetAt(k,c.o);const at={dist:{city:c,d:dd,center:!enc}};const ex=exchange(at,{u:m},'strike',false);
  return vsEl(at,{u:m},ex,KIND.strike,R.rng?'Expected values (RNG on)':'')}
 function renderHist(){
  const el=document.getElementById('hist');el.innerHTML='';let lastT=null;
@@ -1594,7 +1597,7 @@ function tip(e){const el=document.getElementById('tip');const u=selU();
    if(info.capture)s='Capture city';else if(Tg&&Tg.soft)s='Destroy support unit';else if(Tg){const oq=u.q,or_=u.r,[fq,fr]=PK(info.from);u.q=fq;u.r=fr;const ex=exchange({u},Tg,info.how,false);u.q=oq;u.r=or_;
     s=`<b>${ex.ra.v}</b> vs <b>${ex.rd.v}</b> (${ex.diff>=0?'+':''}${ex.diff})<br>`+exLine(ex,Tg)+(ex.attDmg!==undefined?`<br>${D(u).n}: −${ex.attDmg}`:'')}}
   else if(u){const seq=airSequence(u,ui.hover,false);s=seq.steps.map(st=>st.k==='strike'?exLine(st.ex,st.Tg):st.k==='aa'?`AA −${st.dA}`:`Intercept −${st.dA}`).join('<br>')}
-  else if(ui.city){const c=S.cities.find(x=>x.id===ui.city.id),dd=ui.city.d==='enc'?c.enc:c,m=milAt(ui.hover);const ex=exchange({dist:{city:c,d:dd,center:ui.city.d!=='enc'}},{u:m},'strike',false);s=`<b>${ex.ra.v}</b> vs <b>${ex.rd.v}</b><br>${nm(m)}: −${ex.defDmg}`}
+  else if(ui.city){const c=S.cities.find(x=>x.id===ui.city.id),dd=ui.city.d==='enc'?c.enc:c,m=cityTargetAt(ui.hover,c.o);const ex=exchange({dist:{city:c,d:dd,center:ui.city.d!=='enc'}},{u:m},'strike',false);s=`<b>${ex.ra.v}</b> vs <b>${ex.rd.v}</b><br>${nm(m)}: −${ex.defDmg}`}
   el.innerHTML=s;el.style.display=s?'block':'none';el.style.left=(e.offsetX+16)+'px';el.style.top=(e.offsetY+16)+'px'}
  else el.style.display='none'}
 function stackOrder(k){const us=S.units.filter(u=>posKey(u)===k);const o={mil:0,sup:1,civ:2,air:3};return us.sort((a,b)=>o[layer(a)]-o[layer(b)])}
@@ -1772,7 +1775,7 @@ function unitInfo(){return[
   ['general',[`+${R.ggCS} combat strength and +${R.ggMP} movement to friendly land units within ${R.ggRadius} tiles`+(R.ggEra?' of its era or the next one.':'.'),'Cannot attack; captured or killed when an enemy military unit enters its tile unless escorted.','Can link with a military and a support unit.']]]],
  ['Air','air',[
   ['biplane',['Fighter: patrol a tile to intercept air attacks within range; no enemy unit may enter the patrolled tile.','Can strike ground units and dogfight other planes.','B:Combat 75, ranged 70.']],
-  ['fighter',['Fighter: patrols, intercepts, dogfights and strikes ground units. Enemy units cannot enter its patrol tile.','A patrolling fighter can be attacked: fighters dogfight it; bombers and ground ranged units can hit it only when no enemy military unit is on the tile.','B:Combat 95, ranged 95.']],
+  ['fighter',['Fighter: patrols, intercepts, dogfights and strikes ground units. Enemy units cannot enter its patrol tile.','A patrolling fighter can be attacked: fighters dogfight it; bombers, and city/encampment strikes within range, can hit it only when no enemy land unit is on the tile. Land ranged and siege units cannot target aircraft.','B:Combat 95, ranged 95.']],
   ['jet_fighter',['Fighter: patrols, intercepts, dogfights and strikes ground units. Enemy units cannot enter its patrol tile.','B:Combat 105, ranged 105.']],
   ['bomber',['Bombards cities, districts and units (bombard penalty vs units applies).','Cannot intercept; vulnerable to fighters and anti-air on the way in.','B:Combat 80, bombard 105.']],
   ['jet_bomber',['Bombards cities, districts and units (bombard penalty vs units applies).','Cannot intercept; vulnerable to fighters and anti-air on the way in.','B:Combat 85, bombard 115.']]]]]}
