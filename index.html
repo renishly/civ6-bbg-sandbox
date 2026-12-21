@@ -536,9 +536,9 @@ function getTarget(k,o,att){
  const e=encAt(k);if(e&&e.o!==o&&e.enc.hp>0)return{dist:{city:e,d:e.enc,center:false}};
  const pf=att&&isAir(att)?S.units.filter(f=>isAir(f)&&f.patrol&&f.o!==o&&patrolKey(f)===k).sort((a,b)=>D(b).cs-D(a).cs)[0]:null;
  if(pf&&cls(att)==='fighter')return{u:pf,patrol:true};// a fighter must dogfight the patrolling plane, never the unit beneath
+ if(att&&att.t==='spec_ops'){const s=unitsAt(k).find(x=>x.o!==o&&cls(x)==='support');if(s)return{u:s,soft:true}}// BBG: Spec Ops hits support units directly, even when a combat unit guards the tile
  const m=milAt(k);if(m&&m.o!==o)return{u:m};
  if(pf)return{u:pf,patrol:true};// empty tile: a bomber hits the patrolling plane (ground ranged/siege units cannot target aircraft)
- if(att&&att.t==='spec_ops'){const s=unitsAt(k).find(x=>x.o!==o&&cls(x)==='support');if(s)return{u:s,soft:true}}
  return null}
 
 /* ===================== LINE OF SIGHT ===================== */
@@ -1762,7 +1762,7 @@ function unitInfo(){return[
   ['tank',['B:Ignores zone of control.','B:+1 movement when it starts the turn on a flat tile without Woods or Rainforest.']],
   ['modern_armor',['B:+1 movement, 5 in total.','B:+1 movement when it starts the turn on a flat tile without Woods or Rainforest.',`B:+${R.armorTerr} when attacking outside your territory and when defending inside it.`]],
   ['helicopter',['Ignores terrain movement costs and river crossings (every tile costs 1).','Light cavalry: ignores zone of control.','B:5 movement.']],
-  ['spec_ops',['Paradrop: if it starts the turn in your territory and has not moved, it can drop up to 7 tiles away (12 from an Airstrip or Aerodrome). It cannot move further that turn.','Ranged attack with range 2.','B:+10 combat and ranged strength, sight 3.']],
+  ['spec_ops',['Paradrop: if it starts the turn in your territory and has not moved, it can drop up to 7 tiles away (12 from an Airstrip or Aerodrome). It cannot move further that turn.','Ranged attack with range 2.','Attacks support units directly (melee or ranged), destroying them even when an enemy combat unit shares the tile. On such a tile the support unit is always the target.','B:+10 combat and ranged strength, sight 3.']],
   ['gdr',['Moves and fights on water at full strength (never embarks).','Has its own anti-air strength; the Drone AA promotion raises it to 140.','B:Combat 140, anti-air 120.']]]],
  ['Support','support',[
   ['aa_gun',['Shoots at air units attacking any tile within 1 of it, before the strike.','Defends against air strikes with its anti-air strength.',`Interception support: +${R.icSupport} for every other friendly anti-air unit or patrolling fighter next to the target.`]],
