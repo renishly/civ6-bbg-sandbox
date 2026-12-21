@@ -47,6 +47,8 @@ h3:first-child{margin-top:0}
 .gmcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:6px}
 .gmcard{aspect-ratio:1/1;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px}.gmcard.on{border-color:var(--ac)}
 .gmh{display:flex;align-items:center;gap:8px}.gmh b{font-size:14px}.gmh .sp{flex:1}.gmh .ck{display:flex;align-items:center;gap:6px}
+#left button.overcap{border-style:dashed;border-color:#8a93a3}#left button.overcap.on{border-color:var(--ac)}
+.pyl{margin:3px 0 0;padding-left:16px}.pyl li{margin:1px 0}
 .gmtrack{grid-column:1/-1;position:relative;padding-bottom:14px}.gmtrack input{width:100%;margin:0}
 .gmmark{position:absolute;top:2px;bottom:12px;width:2px;margin-left:-1px;background:var(--mc);border-radius:1px;opacity:.75;pointer-events:none}
 .gmmark i{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;line-height:12px;color:var(--mc);white-space:nowrap}
@@ -932,6 +934,14 @@ function pillageOpts(u){
  // roads and railroads: anyone, anywhere
  if(t.rt&&!t.rp)out.push({kind:'rt',name:t.rt==='rail'?'Railroad':'Road'});
  return out}
+/* what pillaging tile k would give, in the order a unit pillages it (the same yields doPillage awards) */
+function pillageYields(k){const t=T(k),out=[];if(!t||cityAtCenter(k))return out;const dd=distAt(k),io=impOwner(k);
+ if(dd){const by=`${DT[dd.d.t].y} (era-scaled, −20% in BBG)`,who=` · ${S.names[1-dd.c.o]} only`+(dd.d.t==='encampment'&&dd.d.hp>0?', once its HP is 0':'');
+  for(let i=actB(dd.d);i>0;i--)out.push([DT[dd.d.t].bld[i-1],by+who]);if(!dd.d.p)out.push([DT[dd.d.t].n+' (after its buildings)',by+who])}
+ if(t.imp&&!t.ip&&!IMPS[t.imp].nopil){const pa=IMPS[t.imp].pa,y=!pa?'no yield':pa[0]==='Healing'?`+${pa[1]} HP to the pillaging unit`:`${pa[1]} ${pa[0]}`;
+  out.push([IMPS[t.imp].n,y+(io!==null?` · ${S.names[1-io]} only`:'')])}
+ if(t.rt&&!t.rp)out.push([t.rt==='rail'?'Railroad':'Road','no yield']);
+ if(out.length)out.push(['Cost',(R.pillageMP)+' MP (1 with Depredation)']);return out}
 function doPillage(u,o){
  const t=T(ukey(u));let award='';
  if(o.kind==='imp'){const pa=IMPS[t.imp].pa;t.ip=1;
@@ -1346,7 +1356,9 @@ function renderLeft(){
    const up=[...rs(c[1])].map(x=>'· '+x),upk=rs(c[3]).map(x=>'+ '+x);
    const l1=[c[0]+' ⚙','· '+(c[0]*R.goldPerProd).toLocaleString()+' 💰',...up],l2=['upkeep '+c[2]+' 💰',...upk];l2[l2.length-1]+=' /turn';
    return h('span',{class:'uc'},h('span',{class:'ul'},...l1.flatMap((t,i)=>i?[' ',ck(t)]:[ck(t)])),h('span',{class:'dv'}),h('span',{class:'ul'},...l2.flatMap((t,i)=>i?[' ',ck(t)]:[ck(t)])))};
-  const ub=id=>{const ban=vrOn()&&vrBan(id,S.gm.vr);return h('button',{class:ui.place.t===id?'on':'',...(ban?{disabled:''}:{}),title:ban?ban:UT[id].n+(UC[id]&&UC[id][0]?' — '+UC[id][0]+' production or '+UC[id][0]*R.goldPerProd+' gold (Online speed)'+(Object.keys(UC[id][1]).length?', needs '+resName(UC[id][1]):'')+'; upkeep '+UC[id][2]+' gold'+(Object.keys(UC[id][3]).length?' + '+resName(UC[id][3]):'')+' per turn':''),onclick:()=>{ui.place.t=id;renderLeft()}},ucost(id,ui.pform[id]||0),UT[id].n.replace('Mechanized','Mech.').replace('Observation','Obs.').replace('Rocket Artillery','Rocket Art.').replace('Giant Death Robot','GDR').replace('Military Engineer','Mil. Engineer'))};
+  const vrL=vrOn()?(syncLedger(),{used:S.led[S.gm.side].prod,cap:vrCap(S.gm.vr,S.turn)}):null;
+  const ub=id=>{const ban=vrL&&vrBan(id,S.gm.vr),over=vrL&&!ban&&vrL.used+prodCost(id,UT[id].air?0:(ui.pform[id]||0))>vrL.cap;
+   return h('button',{class:(ui.place.t===id?'on':'')+(over?' overcap':''),...(ban?{disabled:''}:{}),title:ban?ban:over?`Over the cap: ${vrL.used.toLocaleString()} used + ${prodCost(id,UT[id].air?0:(ui.pform[id]||0))} > ${vrL.cap.toLocaleString()} ⚙ this turn`:UT[id].n+(UC[id]&&UC[id][0]?' — '+UC[id][0]+' production or '+UC[id][0]*R.goldPerProd+' gold (Online speed)'+(Object.keys(UC[id][1]).length?', needs '+resName(UC[id][1]):'')+'; upkeep '+UC[id][2]+' gold'+(Object.keys(UC[id][3]).length?' + '+resName(UC[id][3]):'')+' per turn':''),onclick:()=>{ui.place.t=id;renderLeft()}},ucost(id,ui.pform[id]||0),UT[id].n.replace('Mechanized','Mech.').replace('Observation','Obs.').replace('Rocket Artillery','Rocket Art.').replace('Giant Death Robot','GDR').replace('Military Engineer','Mil. Engineer'))};
   // cost line goes under the name
   const ub0=ub;
   for(const[g,subs]of groups){L.append(h('h3',null,g));const box=h('div',{class:'ug'});for(const[sn,ids]of subs)box.append(h('div',{class:'sh'},sn),h('div',{class:'grid'},...ids.map(id=>{const b=ub0(id);b.append(b.firstChild);if(landMil({t:id,o:0,pr:[]})&&!UT[id].air){const sel=h('select',{class:'fsel',title:'Train as a single unit, corps or army (Military Academy)',onclick:e=>e.stopPropagation(),onchange:e=>{ui.pform[id]=+e.target.value;ui.place.t=id;renderLeft()}},...['Single','Corps','Army'].map((l,i)=>{const o=h('option',{value:i},l);if((ui.pform[id]||0)===i)o.selected=true;return o}));b.firstChild.after(sel);b.style.flexWrap='wrap'}return b})));L.append(box)}
@@ -1473,6 +1485,7 @@ function renderSel(){
   SEL.append(...[h('div',{class:'muted small'},'Tile '+k),h('div',null,[t.t,t.f,t.rt&&(t.rt+(t.rp?' (pillaged)':'')),t.imp&&(IMPS[t.imp].n+(impOwner(k)!==null?' ('+S.names[impOwner(k)]+')':'')+(t.ip?' (pillaged)':''))].filter(Boolean).join(' · ')||'flat'),
    dd?h('div',{class:'small'},`${dd.c.name} ${DT[dd.d.t].n}${dd.d.p?' (pillaged)':''} · buildings: ${DT[dd.d.t].bld.slice(0,dd.d.b).map((n,i)=>i<actB(dd.d)?n:n+' ✖').join(', ')||'none'}`):null,
    h('div',{class:'small'},'Territory: '+(territory(k)===null?'neutral':S.names[territory(k)]))].filter(Boolean));
+  {const py=pillageYields(k);if(py.length)SEL.append(h('div',{class:'small',style:'margin-top:6px'},h('b',null,'Pillage yields'),h('ul',{class:'pyl'},...py.map(([w,y])=>h('li',null,h('span',null,w+': '),h('span',{class:y==='no yield'?'muted':'pos'},y))))))}
   for(const u of us)SEL.append(h('div',{class:'small',style:'margin-top:4px'},`${S.names[u.o]} ${D(u).n}`),...(D(u).cs!==undefined?[hpBar(u.hp,100,0,false,'HP')]:[]));
   return}
  SEL.append(h('div',{class:'muted'},'Nothing selected. Click a unit, city or encampment.'))}
