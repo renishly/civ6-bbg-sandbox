@@ -47,6 +47,9 @@ h3:first-child{margin-top:0}
 .gmcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:6px}
 .gmcard{aspect-ratio:1/1;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px}.gmcard.on{border-color:var(--ac)}
 .gmh{display:flex;align-items:center;gap:8px}.gmh b{font-size:14px}.gmh .sp{flex:1}.gmh .ck{display:flex;align-items:center;gap:6px}
+.gmtrack{grid-column:1/-1;position:relative;padding-bottom:14px}.gmtrack input{width:100%;margin:0}
+.gmmark{position:absolute;top:2px;bottom:12px;width:2px;margin-left:-1px;background:var(--mc);border-radius:1px;opacity:.75;pointer-events:none}
+.gmmark i{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;line-height:12px;color:var(--mc);white-space:nowrap}
 .gmsl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}.gmsl input[type=range]{grid-column:1/-1;width:100%}
 .gmst{font-size:12px;border-top:1px solid var(--ln);padding-top:6px;display:flex;flex-direction:column;gap:3px}
 .seg{display:inline-flex}.seg button{border-radius:0}.seg button:first-child{border-radius:5px 0 0 5px}.seg button:last-child{border-radius:0 5px 5px 0}
@@ -1917,14 +1920,18 @@ function renderModes(){
  const G_=S.gm,vr=G_.vr,pl=G_.side,op=1-pl,live=!!vrOn();
  L.append(h('h3',null,'Play as'),h('div',{class:'seg'},...[0,1].map(p=>h('button',{class:pl===p?'on':'',style:`border-left:4px solid ${COL[p]}`,onclick:()=>{if(pl===p)return;act(()=>{G_.side=p;ui.place.o=p;if(live)vrSetup('VS Rand: play as '+S.names[p]);else push('Gamemode: play as '+S.names[p])})}},S.names[p]))),
   h('div',{class:'muted small'},'Your main side. Game modes build the other side (the opponent). You still move and fight for both.'),h('h3',null,'Game modes'));
- const sl=(lab,key,min,max,step,fmt,after)=>{const out=h('b',null,fmt(vr[key]));return h('div',{class:'gmsl'},h('span',null,lab),out,
-  h('input',{type:'range',min,max,step,value:vr[key],oninput:e=>{out.textContent=fmt(+e.target.value)},onchange:e=>{act(()=>{vr[key]=+e.target.value;if(after&&after())return;push('Gamemode: '+lab+' '+fmt(vr[key]),false,'Gamemode: '+lab)})}}))};
+ const sl=(lab,key,min,max,step,fmt,after,marks)=>{const out=h('b',null,fmt(vr[key]));
+  const inp=h('input',{type:'range',min,max,step,value:vr[key],oninput:e=>{out.textContent=fmt(+e.target.value)},onchange:e=>{act(()=>{vr[key]=+e.target.value;if(after&&after())return;push('Gamemode: '+lab+' '+fmt(vr[key]),false,'Gamemode: '+lab)})}});
+  // threshold lines: placed where the thumb's center sits at that value (thumb ≈ 16px wide)
+  const pos=v=>`calc(${(v-min)/(max-min)} * (100% - 16px) + 8px)`;
+  const track=marks?h('div',{class:'gmtrack'},inp,...marks.map(([v,t,c])=>h('span',{class:'gmmark',style:`left:${pos(v)};--mc:${c}`,title:t+' at '+v.toLocaleString()+' ⚙'},h('i',null,t)))):inp;
+  return h('div',{class:'gmsl'},h('span',null,lab),out,track)};
  const g=v=>Math.round(v).toLocaleString();
  const card=h('div',{class:'gmcard'+(live?' on':'')},
   h('div',{class:'gmh'},h('label',{class:'ck'},h('input',{type:'checkbox',...(vr.on?{checked:''}:{}),onchange:e=>act(()=>vrEnable(e.target.checked))}),h('b',null,'VS Rand')),h('span',{class:'sp'}),
    vr.on?h('button',{title:'Shuffle: start again from turn 1 with a new random setup',onclick:()=>{if(confirm('Re-roll VS Rand from turn 1? (⌘Z undoes it)'))act(()=>vrSetup('VS Rand shuffled'))}},'🎲 Shuffle'):null),
   h('div',{class:'muted small'},`${S.names[op]} gets a random encampment, aerodrome, railroad and army; you build ${S.names[pl]}'s. Terrain is never touched.`),
-  sl('Production cap','cap',VR.capMin,VR.capMax,250,v=>g(v)+' ⚙',()=>{if(live&&S.turn===1){vrSetup('VS Rand: cap '+g(vr.cap));return true}}),
+  sl('Production cap','cap',VR.capMin,VR.capMax,250,v=>g(v)+' ⚙',()=>{if(live&&S.turn===1){vrSetup('VS Rand: cap '+g(vr.cap));return true}},[[VR.atomicAt,'Atomic','#7fd4ff'],[VR.infoAt,'Info','#b9a2ff'],[VR.gdrAt,'GDR','#ff9a7a']]),
   h('div',{class:'muted small'},`Total production (FC, not upkeep) each side may have built. Higher = bigger borders and more developed tiles. Era level for both sides: Modern, Atomic from ${g(VR.atomicAt)} ⚙, Information from ${g(VR.infoAt)} ⚙. Each unit line only offers its newest unit at or below that era (the rest are greyed out). GDRs from ${g(VR.gdrAt)} ⚙. On turn 1 a change re-rolls the setup.`),
   sl('Cap growth per turn','growth',0,1000,25,v=>v?'+'+g(v)+' ⚙':'none'),
   h('label',{class:'ck small'},h('input',{type:'checkbox',...(vr.dyn?{checked:''}:{}),onchange:e=>act(()=>{vr.dyn=e.target.checked;push('Gamemode: dynamic growth '+(vr.dyn?'on':'off'))})}),'Dynamic growth'),
