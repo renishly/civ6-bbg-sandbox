@@ -44,6 +44,13 @@ canvas{display:block}
 .fsel{margin-left:auto;font-size:10px;padding:0 2px;background:#1b2027;color:inherit;border:1px solid #3a4350;border-radius:3px}
 h3{margin:12px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mu)}
 h3:first-child{margin-top:0}
+.gmcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:6px}
+.gmcard{aspect-ratio:1/1;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px}.gmcard.on{border-color:var(--ac)}
+.gmh{display:flex;align-items:center;gap:8px}.gmh b{font-size:14px}.gmh .sp{flex:1}.gmh .ck{display:flex;align-items:center;gap:6px}
+.gmsl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}.gmsl input[type=range]{grid-column:1/-1;width:100%}
+.gmst{font-size:12px;border-top:1px solid var(--ln);padding-top:6px;display:flex;flex-direction:column;gap:3px}
+.seg{display:inline-flex}.seg button{border-radius:0}.seg button:first-child{border-radius:5px 0 0 5px}.seg button:last-child{border-radius:0 5px 5px 0}
+.zsep{height:4px}
 .ihead{display:flex;justify-content:flex-end;margin-bottom:-4px}.ibtn{border-radius:50%;width:24px;height:24px;padding:0;font-weight:700;font-family:Georgia,serif}
 #infobg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;display:flex;align-items:center;justify-content:center}
 #infobox{background:var(--pn);border:1px solid var(--ln);border-radius:10px;width:min(820px,94vw);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.6)}
@@ -123,7 +130,7 @@ body.phone #infobox{width:96vw;max-height:90dvh}
   <button id="endturn" title="End turn (Shift+Enter)">End turn<span class="kb"> (⇧⏎)</span></button>
   <span class="sep"></span>
   <div class="tabs" id="tabs">
-    <button data-t="play">Play<span class="kb"> (P)</span></button><button data-t="terrain">Terrain<span class="kb"> (T)</span></button><button data-t="units">Units<span class="kb"> (U)</span></button><button data-t="cities">Cities<span class="kb"> (C)</span></button><button data-t="rules">Rules<span class="kb"> (R)</span></button>
+    <button data-t="play">Play<span class="kb"> (P)</span></button><button data-t="terrain">Terrain<span class="kb"> (T)</span></button><button data-t="units">Units<span class="kb"> (U)</span></button><button data-t="cities">Cities<span class="kb"> (C)</span></button><button data-t="rules">Rules<span class="kb"> (R)</span></button><button data-t="modes">Gamemode<span class="kb"> (G)</span></button>
   </div>
   <span class="sep"></span>
   <button id="snd" title="Sound on/off (M)">🔊</button><span class="sep"></span><button id="bsave">Save</button><button id="bload">Load</button><button id="bnew">New</button><button id="bdemo">Demo</button>
@@ -131,7 +138,7 @@ body.phone #infobox{width:96vw;max-height:90dvh}
 </div>
 <div id="main">
   <div id="mapwrap"><canvas id="cv"></canvas><div id="tip"></div><div id="banner"></div>
-    <div id="zoomctl"><button data-z="in" title="Zoom in">+</button><button data-z="out" title="Zoom out">−</button><button data-z="fit" title="Fit the map">⤢</button></div></div>
+    <div id="zoomctl"><button data-z="undo" title="Undo">↶</button><button data-z="redo" title="Redo">↷</button><span class="zsep"></span><button data-z="in" title="Zoom in">+</button><button data-z="out" title="Zoom out">−</button><button data-z="fit" title="Fit the map">⤢</button></div></div>
   <div id="sheet">
   <div id="sheetbar"><button data-m="tools" id="shtools">Tools</button><button data-m="sel">Selected</button><button data-m="log">Cost &amp; log</button><button id="shmin" title="Hide or show the panel">▾</button></div>
   <aside id="left"></aside>
@@ -139,7 +146,7 @@ body.phone #infobox{width:96vw;max-height:90dvh}
     <div id="sel"></div>
     <div id="cost"></div>
     <div id="histwrap">
-      <div id="histnav"><button id="hfirst" title="First">⏮</button><button id="hprev" title="Back (←)">◀</button><button id="hnext" title="Forward (→)">▶</button><button id="hlast" title="Latest">⏭</button><span class="muted small" id="hpos" style="margin-left:auto"></span></div>
+      <div id="histnav"><button id="hfirst" title="First">⏮</button><button id="hprev" title="Back (← or ⌘Z)">◀</button><button id="hnext" title="Forward (→)">▶</button><button id="hlast" title="Latest">⏭</button><span class="muted small" id="hpos" style="margin-left:auto"></span></div>
       <div id="hist"></div>
     </div>
   </aside>
@@ -378,11 +385,18 @@ function bestCS(o){const h=S.best&&S.best[o];let b=h?h.v:0,name=h?h.n:null;
 function syncLedger(){
  S.best=S.best||{};S.led=S.led||{0:newLed(),1:newLed()};
  for(const u of S.units){
-  if(!isAir(u)&&landMil(u)){const v=unitStr(u),h=S.best[u.o];if(!h||v>h.v)S.best[u.o]={v,n:D(u).n+(u.form?(u.form===1?' corps':' army'):'')}}
+  if(!isAir(u)&&landMil(u)){const v=unitStr(u),h=S.best[u.o];if(!h||v>h.v)S.best[u.o]={v,n:D(u).n+(u.form?(u.form===1?' corps':' army'):''),id:u.id}}
   const paid=u.fcN||0,need=1+(u.form||0);
   if(!paid&&u.direct&&u.form){const c=UC[u.t]||[0,{},0,{}],L_=S.led[u.o],m=u.form===1?R.corpsCost:R.armyCost;L_.prod+=Math.round(c[0]*m);L_.gold+=Math.round(c[0]*m)*R.goldPerProd;addRes(L_.res,c[1],need);L_.n++;u.fcN=need}
   else if(need>paid){const c=UC[u.t]||[0,{},0,{}],L_=S.led[u.o],n=need-paid;L_.prod+=c[0]*n;L_.gold+=c[0]*R.goldPerProd*n;addRes(L_.res,c[1],n);if(!paid)L_.n++;u.fcN=need}
  }}
+/* Erasing a unit in the Units tab takes it back out of the ledger, as if it was never placed (deaths still count). */
+function refundUnit(x){syncLedger();const L_=S.led[x.o],c=UC[x.t]||[0,{},0,{}],n=x.fcN||0;
+ if(n){const p=x.direct&&x.form?Math.round(c[0]*(x.form===1?R.corpsCost:R.armyCost)):c[0]*n;L_.prod-=p;L_.gold-=p*R.goldPerProd;addRes(L_.res,c[1],-n);L_.n--}
+ L_.cg-=x.cvg||0;addRes(L_.cr,x.cvr||{},-1);for(const k in L_.res)if(!L_.res[k])delete L_.res[k];for(const k in L_.cr)if(!L_.cr[k])delete L_.cr[k];
+ if(S.best[x.o]&&S.best[x.o].id===x.id)delete S.best[x.o];
+ if(x.t==='general'&&S.gm&&S.gm.vr.on&&S.gm.vr.gg)S.gm.vr.gg[x.o]=Math.max(0,(S.gm.vr.gg[x.o]||0)-1)}
+function eraseAt(k){const us=stackOrder(k).filter(u=>ukey(u)===k);if(!us.length)return;const x=us.find(u=>u.id===ui.sel)||us[us.length-1];act(()=>{refundUnit(x);removeUnit(x);push('Erase '+nm(x))})}
 function newLed(){return{prod:0,gold:0,res:{},cg:0,cr:{},n:0}}
 function garrisonOf(c){return unitsAt(K(c.q,c.r)).find(u=>u.o===c.o&&!isAir(u)&&landMil(u))}
 function cityCS(c,enc){
@@ -554,6 +568,10 @@ function blocked(u,k){
  const c=cityAtCenter(k);if(c&&c.o!==u.o)return true;const e=encAt(k);if(e&&e.o!==u.o&&e.enc.hp>0)return true;
  const us=unitsAt(k).filter(x=>!isAir(x)&&x.o!==u.o);if(!us.length)return false;
  if(us.some(landMil))return true;return!landMil(u)}
+/* Temporary stacking (Civ VI): a unit trained into an occupied city center or encampment shares the tile until it moves off.
+   While two friendly units of the same kind share a tile, neither can attack; moving one of them off ends the stack. */
+function stacked(u){if(isAir(u))return false;const L=layer(u);return unitsAt(ukey(u)).some(x=>x!==u&&x.o===u.o&&!isAir(x)&&layer(x)===L)}
+const stackOK=(k,o)=>{const c=cityAtCenter(k),e=encAt(k);return!!((c&&c.o===o)||(e&&e.o===o))};
 function standable(u,k){
  const t=T(k);if(!t||t.t==='mountain')return false;const L=layer(u);
  return!unitsAt(k).some(x=>x!==u&&x.o===u.o&&layer(x)===L)}
@@ -671,14 +689,14 @@ function computeOpts(){
   if(ui.action==='tunnel'){for(const n of nbrs(...PK(s)))if(T(n)&&T(n).t==='mountain'&&T(n).imp!=='tunnel'&&!impBlock('tunnel',n,u.o))o.tunnel.add(n);return o}
   const rc=u.noMove?{best:{[s]:u.mp},prev:{},tun:{},st:{[s]:s+'|0'},pS:{},zoc:{},start:s,s0:s+'|0'}:reach(u);o.move=rc;
   if(!ui.action)for(const n of nbrs(...PK(s))){if(!T(n))continue;const sw=swapInfo(u,n,rc);if(sw&&sw.ok)o.swap.set(n,sw)}
-  const kind=atkKind(u);
+  const kind=atkKind(u),stk=stacked(u);
   if(kind&&u.atk>0&&u.mp>0){
    if(kind==='melee'){
-    for(const k in rc.best){if(rc.best[k]<=0)continue;if(k!==s&&(!standable(u,k)||unitsAt(k).some(x=>x.o!==u.o)))continue;
+    for(const k in rc.best){if(rc.best[k]<=0)continue;if(k===s&&stk)continue;if(k!==s&&(!standable(u,k)||unitsAt(k).some(x=>x.o!==u.o)))continue;
      for(const n of nbrs(...PK(k))){if(!T(n))continue;if(cliffAt(k,n)&&!hasP(u,'commando')&&u.t!=='gdr')continue;const tg=getTarget(n,u.o,u);const cap=cityAtCenter(n);
       if(!tg)continue;const cur=o.atk.get(n);
       if(!cur||k===s||(cur.from!==s&&rc.best[k]>rc.best[cur.from]))o.atk.set(n,{how:'melee',from:k,capture:!!(cap&&cap.o!==u.o&&cap.hp<=0)})}}
-   }else if(!emb(u)&&!(d.c==='siege'&&u.moved&&!hasP(u,'expertcrew')&&maxMP(u)<d.mp+1)){
+   }else if(!stk&&!emb(u)&&!(d.c==='siege'&&u.moved&&!hasP(u,'expertcrew')&&maxMP(u)<d.mp+1)){
     const rg=range(u);for(const k in S.tiles){if(k===s||dk(k,s)>rg)continue;const tg=getTarget(k,u.o,u);if(!tg)continue;if(tg.dist&&tg.dist.d.hp<=0)continue;
      const[q,r]=PK(k);if(los(u,{q,r}))o.atk.set(k,{how:kind,from:s})}
    }
@@ -949,14 +967,18 @@ function startFor(p){
 }
 function endTurn(){
  if(!checkBranch())return;
+ const vr=vrOn(),pl=S.gm.side,pc=vrCity(pl);
+ if(vr&&S.turn===1&&(!pc||!pc.enc||!pc.aero))return flash(`VS Rand: place your ${!pc||!pc.enc?'Encampment':''}${(!pc||!pc.enc)&&(!pc||!pc.aero)?' and ':''}${!pc||!pc.aero?'Aerodrome':''} before ending turn 1 (Terrain tab → Districts)`);
  endFor(0);endFor(1);syncLedger();for(const u of S.units){const v=unitVC(u);u.cvg=(u.cvg||0)+v.gold;u.cvr=addRes(u.cvr||{},v.res);u.cvt=(u.cvt||0)+1;const L_=S.led[u.o];L_.cg+=v.gold;addRes(L_.cr,v.res)}S.turn++;startFor(0);startFor(1);
- ui.sel=null;ui.city=null;ui.action=null;
- push('',true)}
+ ui.sel=null;ui.city=null;ui.action=null;const lab=[];
+ if(vr){if(!vr.pRail&&pc&&pc.enc&&pc.o===pl){vr.pRail=true;if(vrRail(pc,vrCity(1-pl)))lab.push(S.names[pl]+' railroad laid')}
+  const m=vrProduce();if(m.length)lab.push(S.names[1-pl]+' builds '+madeStr(m))}
+ push(lab.length?'Start of turn · '+lab.join(' · '):'',true)}
 
 /* ===================== HISTORY ===================== */
 function snapshot(){return JSON.stringify(S)}
 function checkBranch(){
- if(hi<hist.length-1){if(!confirm(`You are viewing an earlier point. Acting here discards ${hist.length-1-hi} later step(s). Continue?`))return false;hist.length=hi+1}
+ if(hi<hist.length-1){if(!ui.quiet&&!confirm(`You are viewing an earlier point. Acting here discards ${hist.length-1-hi} later step(s). Continue?`))return false;hist.length=hi+1}
  return true}
 /* ===================== SOUND =====================
    Board sounds edited from the Lichess "lisp" sound set by EdinburghCollective (https://lichess.org/@/EdinburghCollective),
@@ -988,7 +1010,7 @@ function sfxFor(e){if(!e)return null;const l=e.l||'';if(/^(Demo|New)/.test(l))re
  if(/destroy|shot down|captures|razes| lost\b/.test(l))return'kill';// a unit or city is gone
  if(/−\d|pillages|air strike|intercepted|fire −|fled/.test(l))return'capture';// damage only
  if(/swaps/.test(l))return'castle';if(/forms (a corps|an army)/.test(l))return'promote';
- if(/^(Edit|Rule|Reset|Rename|New|Demo|Shuffle|Cities:|Delete|Remove|Repair)/.test(l))return null;
+ if(/^(Edit|Rule|Reset|Rename|New|Demo|Shuffle|Cities:|Delete|Erase|Remove|Repair|Gamemode|VS Rand)/.test(l))return null;
  return'move'}
 function setSound(on){SFX.on=on;try{localStorage.setItem('civ6bbg-sound',on?'1':'0')}catch(e){}const b=document.getElementById('snd');if(b){b.textContent=on?'🔊':'🔇';b.classList.toggle('on',!on)}if(on)playSfx('move')}
 function push(label,turnStart,coalesce){
@@ -996,12 +1018,15 @@ function push(label,turnStart,coalesce){
  tidyLinks();syncLedger();const e={l:label,t:S.turn,ts:!!turnStart,s:snapshot()};
  if(coalesce&&hist.length&&(typeof coalesce==='string'?hist[hist.length-1].l.startsWith(coalesce):hist[hist.length-1].l===label)&&hist.length-1===hi&&!hist[hist.length-1].ts)hist[hist.length-1]=e,e.co=1;else hist.push(e);
  if(!e.co)sfx(sfxFor(e));hi=hist.length-1;autosave();refresh()}
-function migrate(){delete S.mode;ui.closeN=S.close?S.close.a+S.close.b:0;if(!S.cliffs)S.cliffs={};if(!S.led){S.led={0:newLed(),1:newLed()};for(const u of S.units){S.led[u.o].cg+=u.cvg||0;addRes(S.led[u.o].cr,u.cvr||{})}}if(!S.claims)S.claims={};for(const k in DEF_RULES)if(S.rules[k]===undefined)S.rules[k]=DEF_RULES[k];for(const c of S.cities){if(c.auto===undefined){c.auto=true;c.capital=false;c.adj=0;c.adjR=0}}for(const c of S.cities){if(c.name==='Alpha')c.name='Alfa';if(c.name==='Omega')c.name='Bravo';
+function migrate(){delete S.mode;if(!S.gm)S.gm=gmDefault();for(const k in gmDefault().vr)if(S.gm.vr[k]===undefined)S.gm.vr[k]=gmDefault().vr[k];ui.closeN=S.close?S.close.a+S.close.b:0;if(!S.cliffs)S.cliffs={};if(!S.led){S.led={0:newLed(),1:newLed()};for(const u of S.units){S.led[u.o].cg+=u.cvg||0;addRes(S.led[u.o].cr,u.cvr||{})}}if(!S.claims)S.claims={};for(const k in DEF_RULES)if(S.rules[k]===undefined)S.rules[k]=DEF_RULES[k];for(const c of S.cities){if(c.auto===undefined){c.auto=true;c.capital=false;c.adj=0;c.adjR=0}}for(const c of S.cities){if(c.name==='Alpha')c.name='Alfa';if(c.name==='Omega')c.name='Bravo';
   if(!c.dists)c.dists=[];if(c.orig===undefined)c.orig=c.id==='c1'?1:0;
   if(c.enc&&!c.enc.t)Object.assign(c.enc,{t:'encampment',b:3,pb:0,p:false});
   if(c.aero&&!c.aero.t){c.aero={t:'aerodrome',q:c.aero.q,r:c.aero.r,b:(c.aero.hangar?1:0)+(c.aero.airport?1:0),pb:0,p:false}}}}
-function goto(i){if(i<0||i>=hist.length)return;if(i!==hi)sfx(sfxFor(hist[i]));hi=i;ui.pend=null;S=JSON.parse(hist[i].s);R=S.rules;migrate();syncLedger();ui.sel=null;ui.city=null;ui.action=null;refresh()}
-function autosave(){try{localStorage.setItem('civ6bbg-sandbox',JSON.stringify({hist,hi}))}catch(e){}}
+/* ⌘Z / ⌘⇧Z (and the ↶ ↷ buttons on phones): step back / forward. Unlike ← →, acting after an undo drops the undone steps without asking. */
+function undo(){if(hi<=0)return flash('Nothing to undo');goto(hi-1);ui.quiet=true;note('Undid: '+(hist[hi+1].l||'end of turn'))}
+function redo(){if(hi>=hist.length-1)return flash('Nothing to redo');goto(hi+1);ui.quiet=true;note('Redid: '+(hist[hi].l||'end of turn'))}
+function goto(i){if(i<0||i>=hist.length)return;ui.quiet=false;if(i!==hi)sfx(sfxFor(hist[i]));hi=i;ui.pend=null;S=JSON.parse(hist[i].s);R=S.rules;migrate();syncLedger();ui.sel=null;ui.city=null;ui.action=null;refresh()}
+function autosave(){try{localStorage.setItem('civ6bbg-sandbox',JSON.stringify({hist,hi,vrp:VRP}))}catch(e){}}
 function act(fn){if(!checkBranch())return;fn()}
 
 /* ===================== RENDER ===================== */
@@ -1096,10 +1121,12 @@ function draw(){
  // units
  const airPos={};
  for(const k in S.tiles){const us=unitsAt(k);if(!us.length)continue;const[x,y]=px(k);
-  const air=us.filter(isAir),mil=us.find(u=>!isAir(u)&&landMil(u)),sup=us.find(u=>!isAir(u)&&cls(u)==='support'),civ=us.find(u=>cls(u)==='civilian');
+  const air=us.filter(isAir),top=f=>{const a=us.filter(f);return[a.find(u=>u.id===ui.sel)||a[0],a.length]};
+  const[mil,nMil]=top(u=>!isAir(u)&&landMil(u)),[sup,nSup]=top(u=>!isAir(u)&&cls(u)==='support'),[civ,nCiv]=top(u=>cls(u)==='civilian');
   {const lk=[sup,mil,civ].filter(Boolean),pos=u=>u===mil?[x,y-s*.05]:u===sup?[x-s*.48,y+s*.38]:[x+s*.48,y+s*.38],grp=lk.filter(u=>u.lk&&lk.some(v=>v!==u&&v.lk===u.lk&&v.o===u.o));
    if(grp.length>1){cx.save();cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='rgba(0,0,0,.4)';cx.lineWidth=s*.72;cx.beginPath();grp.forEach((u,i)=>{const[a,b]=pos(u);i?cx.lineTo(a,b):cx.moveTo(a,b)});cx.stroke();cx.restore()}}// linked: translucent black bar behind the two markers
   if(mil){if(V&&V.shield===mil)drawShield(mil,x,y-s*.05,s*.4);drawUnit(mil,x,y-s*.05,s*.4)}if(sup)drawUnit(sup,x-s*.48,y+s*.38,s*.25);if(civ)drawUnit(civ,x+s*.48,y+s*.38,s*.25);
+  if(nMil>1)stackBadge(x-s*.5,y-s*.05,s*.4,nMil);if(nSup>1)stackBadge(x-s*.48,y+s*.72,s*.3,nSup);if(nCiv>1)stackBadge(x+s*.48,y+s*.72,s*.3,nCiv);
   air.forEach((a,i)=>{const ax=x+s*.52,ay=y-s*.55+i*s*.34;airPos[a.id]=[ax,ay];if(a.patrol&&patrolKey(a)!==k)ghostPlane(a,ax,ay,s*.19);else drawUnit(a,ax,ay,s*.19,true)});
  }
  // fighters patrolling away from base: solid line from the base triangle to the named triangle over the patrol tile (top-left of the hex)
@@ -1227,6 +1254,8 @@ function drawPend(p,faded){
 function fmtMp(v){return v>=INF?'':(Math.round(v*100)/100).toString()}
 function bars(x,y,w,d){const h=Math.max(3,G.s*.08);if(d.maxWalls){cx.fillStyle='#222';cx.fillRect(x-w/2,y,w,h);cx.fillStyle='#5ec8e6';cx.fillRect(x-w/2,y,w*Math.max(0,d.walls)/d.maxWalls,h);y+=h+1}
  cx.fillStyle='#222';cx.fillRect(x-w/2,y,w,h);cx.fillStyle=d.hp/d.maxHp>.5?'#5fc46d':d.hp/d.maxHp>.25?'#e6c14a':'#e0574a';cx.fillRect(x-w/2,y,w*Math.max(0,d.hp)/d.maxHp,h)}
+function stackBadge(x,y,r,n){const fs=Math.max(9,r*.75),t='×'+n;cx.save();cx.font=`bold ${fs}px system-ui`;const w=cx.measureText(t).width+fs*.5,hh=fs*1.25;
+ cx.beginPath();cx.roundRect(x-w/2,y-hh/2,w,hh,hh*.35);cx.fillStyle='#e3b341';cx.fill();cx.strokeStyle='#0b0d10';cx.lineWidth=1.2;cx.stroke();cx.fillStyle='#1b1f27';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(t,x,y+fs*.05);cx.restore()}
 function drawUnit(u,x,y,r,air,solid){
  const d=D(u),dim=!solid&&canAct(u)&&(air?u.acted:(u.mp<=0&&u.atk<=0||u.mp<=0&&!atkKind(u)));
  cx.globalAlpha=dim?.55:1;
@@ -1274,7 +1303,7 @@ function renderLeft(){
   `<p>Click one of your units to select it. <b>White</b> tiles are reachable (number = MP left), <b>red</b> tiles are attackable. Hover a red tile for the combat preview. Melee units can move and attack in one order. Click an adjacent friendly unit of the same kind (<b>green</b>) to swap places; a fortified unit or one with no movement left can't be swapped.</p>
   <p>Click a city or encampment to make a <b>city strike</b> (range ${R.cityRange}). Click a tile again to cycle through a stack (military → support → civilian → aircraft).</p>
   <p>Aircraft sit in their base (city center, aerodrome, airstrip) — select via the base tile. Use <b>Rebase</b>, <b>Patrol</b>, or click a red tile to strike. Patrolling fighters intercept, AA units cover 1 hex.</p>
-  <p><b>Two clicks:</b> the first click on a target draws the path / attack arrow and the preview, the second click (or <kbd>Enter</kbd>) carries it out.</p><p><kbd>Esc</kbd> cancel / deselect · <kbd>F</kbd> fortify · <kbd>⇧ Enter</kbd> end turn · <kbd>←</kbd>/<kbd>→</kbd> history · <kbd>P</kbd> <kbd>T</kbd> <kbd>U</kbd> <kbd>C</kbd> <kbd>R</kbd> tabs</p>`}),
+  <p><b>Two clicks:</b> the first click on a target draws the path / attack arrow and the preview, the second click (or <kbd>Enter</kbd>) carries it out.</p><p><kbd>Esc</kbd> cancel / deselect · <kbd>F</kbd> fortify · <kbd>⇧ Enter</kbd> end turn · <kbd>←</kbd>/<kbd>→</kbd> history · <kbd>P</kbd> <kbd>T</kbd> <kbd>U</kbd> <kbd>C</kbd> <kbd>R</kbd> <kbd>G</kbd> tabs · <kbd>⌘Z</kbd> undo · <kbd>⌘⇧Z</kbd> redo · <kbd>⌘C</kbd>/<kbd>⌘V</kbd> copy / paste a unit</p>`}),
   h('h3',null,'Legend'),h('div',{class:'small legend',html:`<span>● combat</span><span>■ support</span><span>▲ aircraft</span><span style="color:#ffd54a">● gold ring = Great General</span><br><span style="color:#5ec8e6">▬ walls</span><span style="color:#5fc46d">▬ HP</span><span>F1/F2 fortified</span><span>★ corps ★★ army</span><br><span>⚔ city strength ➹ city ranged</span><br><span>▭ solid outline = ranged reach; tiles hidden by woods, hills or mountains are left out</span><br><span class="muted">🔊 Sounds edited from the Lichess “lisp” set by <a href="https://lichess.org/@/EdinburghCollective" target="_blank" rel="noopener">EdinburghCollective</a>, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></span>`}),
   h('h3',null,'Players'),...[0,1].map(p=>h('div',{class:'row'},h('span',{class:'dot',style:`display:inline-block;width:12px;height:12px;border-radius:50%;background:${COL[p]}`}),h('input',{value:S.names[p],style:'width:120px',onchange:e=>{S.names[p]=e.target.value||S.names[p];act(()=>push('Rename player'))}}))));
  }
@@ -1306,7 +1335,8 @@ function renderLeft(){
   const groups=[['Land',[['Melee',['infantry','mech_inf']],['Anti-cavalry',['at_crew','modern_at']],['Ranged',['machine_gun']],['Siege',['artillery','rocket_art']],['Heavy cavalry',['tank','modern_armor']],['Light cavalry',['helicopter']],['Recon',['spec_ops']],['Giant Death Robot',['gdr']]]],
    ['Support',[['Anti-air',['aa_gun','mobile_sam']],['Siege support',['obs_balloon','drone']],['Healing & supply',['medic','convoy']],['Engineering',['engineer']],['Great People',['general']]]],
    ['Air',[['Fighters',['biplane','fighter','jet_fighter']],['Bombers',['bomber','jet_bomber']]]]];
-  L.append(h('div',{class:'ihead'},h('button',{class:'ibtn',title:'Unit quirks and special moves',onclick:showUnitInfo},'i')),h('div',{class:'muted small'},'⚙ production · 💰 gold · '+RESLEG),h('h3',null,'Place for'),h('div',{class:'row'},...[0,1].map(p=>h('button',{class:ui.place.o===p?'on':'',style:`border-left:4px solid ${COL[p]}`,onclick:()=>{ui.place.o=p;renderLeft()}},S.names[p]))));
+  L.append(h('div',{class:'ihead'},h('button',{class:'ibtn',title:'Unit quirks and special moves',onclick:showUnitInfo},'i')),h('div',{class:'muted small'},'⚙ production · 💰 gold · '+RESLEG),...(vrOn()?[h('h3',null,'VS Rand'),h('div',{class:'small',style:`color:${COLL[S.gm.side]}`},`Placing for ${S.names[S.gm.side]} in your city center / encampment (aircraft: city center / aerodrome) · ${(syncLedger(),S.led[S.gm.side].prod).toLocaleString()} / ${vrCap(S.gm.vr,S.turn).toLocaleString()} ⚙ used`)]
+   :[h('h3',null,'Place for'),h('div',{class:'row'},...[0,1].map(p=>h('button',{class:ui.place.o===p?'on':'',style:`border-left:4px solid ${COL[p]}`,onclick:()=>{ui.place.o=p;renderLeft()}},S.names[p])))]));
   ui.pform=ui.pform||{};const FMUL=f=>f===1?R.corpsCost:f===2?R.armyCost:1;
   const ucost=(id,f=0)=>{const c0=UC[id];if(!c0||!c0[0])return h('span',{class:'uc'},'not buildable');const c=[Math.round(c0[0]*FMUL(f)),Object.fromEntries(Object.entries(c0[1]).map(([k,v])=>[k,v*(f+1)])),c0[2],c0[3]];
    const ck=t=>h('span',{class:'ck'},t),rs=r=>Object.keys(r).filter(k=>r[k]).map(k=>r[k]+' '+RESI[k]);
@@ -1318,7 +1348,7 @@ function renderLeft(){
   const ub0=ub;
   for(const[g,subs]of groups){L.append(h('h3',null,g));const box=h('div',{class:'ug'});for(const[sn,ids]of subs)box.append(h('div',{class:'sh'},sn),h('div',{class:'grid'},...ids.map(id=>{const b=ub0(id);b.append(b.firstChild);if(landMil({t:id,o:0,pr:[]})&&!UT[id].air){const sel=h('select',{class:'fsel',title:'Train as a single unit, corps or army (Military Academy)',onclick:e=>e.stopPropagation(),onchange:e=>{ui.pform[id]=+e.target.value;ui.place.t=id;renderLeft()}},...['Single','Corps','Army'].map((l,i)=>{const o=h('option',{value:i},l);if((ui.pform[id]||0)===i)o.selected=true;return o}));b.firstChild.after(sel);b.style.flexWrap='wrap'}return b})));L.append(box)}
   L.append(h('div',{class:'grid',style:'margin-top:6px'},h('button',{class:ui.place.t==='erase'?'on':'',onclick:()=>{ui.place.t='erase';renderLeft()}},'Erase'),h('button',{class:ui.place.t==='select'?'on':'',onclick:()=>{ui.place.t='select';renderLeft()}},'Select/edit')),
-   h('p',{class:'muted small'},'Click a tile to place. Aircraft must be placed on a base with a free slot (city center, aerodrome, airstrip). Right-click erases. Edit the selected unit (HP, promotions, corps/army…) in the right panel.'));
+   h('p',{class:'muted small'},'Click a tile to place. Units can stack (temporarily) in your own city center or encampment; stacked units must move off before they can attack. ⌘C / ⌘V copies the selected unit onto the tile under the pointer. Aircraft must be placed on a base with a free slot (city center, aerodrome, airstrip). Right-click erases. Edit the selected unit (HP, promotions, corps/army…) in the right panel.'));
  }
  if(t==='cities'){
   for(const c of S.cities){
@@ -1342,6 +1372,7 @@ function renderLeft(){
   }
   L.append(h('p',{class:'muted small',html:'Defaults: 200 HP, Steel/Urban Defenses walls = 300 (BBG; base game 400), encampment 100 HP. <b>Automatic strength</b>: strongest land unit this side has ever had −10 (it does not drop when that unit dies) (or the garrison\'s strength if higher), +walls, +2 per district, +3 hills, +3 capital. Encampments use the same without the garrison. <b>Ranged strike</b> = strongest ranged unit\'s ranged strength. Untick to type numbers in manually.'}));
  }
+ if(t==='modes')renderModes();
  if(t==='rules'){
   for(const[g,items]of RULE_UI){L.append(h('h3',null,g));const box=h('div',{class:'rl'});
    for(const[k,lab,ty]of items){box.append(h('span',null,lab),ty==='b'?h('input',{type:'checkbox',...(R[k]?{checked:''}:{}),onchange:e=>{R[k]=e.target.checked;act(()=>push('Rule: '+lab,false,true))}}):h('input',{type:'number',step:'any',value:R[k],onchange:e=>{R[k]=+e.target.value;act(()=>push('Rule: '+lab,false,true))}}))}
@@ -1367,6 +1398,7 @@ function renderSel(){
   if(u.pr.length)kv.append(...stat('Promotions',u.pr.map(p=>(PROMOS[d.c]||[]).find(x=>x[0]===p)?.[1]||p).join(', ')));
   if(d.air)kv.append(...stat('Status',u.patrol?'patrolling over '+(patrolKey(u)===ukey(u)?'its base':patrolKey(u))+(u.acted?' (done this turn)':''):u.acted?'done this turn':'ready'));
   SEL.append(kv);
+  if(stacked(u))SEL.append(h('div',{class:'small neg',style:'margin:4px 0'},'Stacked: shares the tile with another unit of its kind. It can move but cannot attack until one of them moves off.'));
   {const f=unitFC(u),v=unitVC(u),c=unitCVC(u),r=(k,x)=>h('tr',null,h('td',{class:'k'},k),h('td',null,x));
    SEL.append(h('table',{class:'ctab small',style:'margin-top:6px'},
     r('FC',h('span',null,`${f.prod} ⚙ · ${f.gold} 💰`+(Object.keys(f.res).length?' · ':''),Object.keys(f.res).length?h('span',{class:'rs',title:RESLEG},resStr(f.res)):null)),
@@ -1435,10 +1467,10 @@ function renderSel(){
   return}
  if(ui.hover){const k=ui.hover,t=T(k);const us=unitsAt(k);
   const dd=distAt(k);
-  SEL.append(h('div',{class:'muted small'},'Tile '+k),h('div',null,[t.t,t.f,t.rt&&(t.rt+(t.rp?' (pillaged)':'')),t.imp&&(IMPS[t.imp].n+(impOwner(k)!==null?' ('+S.names[impOwner(k)]+')':'')+(t.ip?' (pillaged)':''))].filter(Boolean).join(' · ')||'flat'),
+  SEL.append(...[h('div',{class:'muted small'},'Tile '+k),h('div',null,[t.t,t.f,t.rt&&(t.rt+(t.rp?' (pillaged)':'')),t.imp&&(IMPS[t.imp].n+(impOwner(k)!==null?' ('+S.names[impOwner(k)]+')':'')+(t.ip?' (pillaged)':''))].filter(Boolean).join(' · ')||'flat'),
    dd?h('div',{class:'small'},`${dd.c.name} ${DT[dd.d.t].n}${dd.d.p?' (pillaged)':''} · buildings: ${DT[dd.d.t].bld.slice(0,dd.d.b).map((n,i)=>i<actB(dd.d)?n:n+' ✖').join(', ')||'none'}`):null,
-   h('div',{class:'small'},'Territory: '+(territory(k)===null?'neutral':S.names[territory(k)])));
-  for(const u of us)SEL.append(h('div',{class:'small',style:'margin-top:4px'},`${S.names[u.o]} ${D(u).n}`),D(u).cs!==undefined?hpBar(u.hp,100,0,false,'HP'):null);
+   h('div',{class:'small'},'Territory: '+(territory(k)===null?'neutral':S.names[territory(k)]))].filter(Boolean));
+  for(const u of us)SEL.append(h('div',{class:'small',style:'margin-top:4px'},`${S.names[u.o]} ${D(u).n}`),...(D(u).cs!==undefined?[hpBar(u.hp,100,0,false,'HP')]:[]));
   return}
  SEL.append(h('div',{class:'muted'},'Nothing selected. Click a unit, city or encampment.'))}
 function partsTable(title,r){
@@ -1513,7 +1545,7 @@ function pressAt(k,e){if(!k)return;
  else if(ui.tab==='units')clickUnits(k);else clickPlay(k)}
 function endDrag(){if(ui.drag){ui.drag=false;if(paintLabel)push(paintLabel,false,true);paintLabel=null}}
 /* right-click (long-press on touch): delete the top unit in the Units tab, otherwise cancel / deselect */
-function altAt(k){if(ui.tab==='units'&&k){const us=unitsAt(k);if(us.length)act(()=>{const x=us[us.length-1];removeUnit(x);push('Delete '+D(x).n)})}
+function altAt(k){if(ui.tab==='units'&&k)eraseAt(k)
  else{ui.sel=null;ui.city=null;ui.action=null;refresh()}}
 cv.addEventListener('mousedown',e=>{if(e.button!==0)return;pressAt(pick(e.offsetX,e.offsetY),e)});
 window.addEventListener('mouseup',endDrag);
@@ -1539,7 +1571,7 @@ cv.addEventListener('touchend',e=>{e.preventDefault();if(e.touches.length)return
  if(TP.mode==='one'){if(TP.paint){endDrag();ui.hover=null;draw()}else if(!TP.moved&&TP.k){ui.hover=TP.k;pressAt(TP.k,{type:'mousedown'})}}
  TP.mode=null},{passive:false});
 cv.addEventListener('touchcancel',()=>{clearTimeout(TP.lp);endDrag();TP.mode=null});
-document.getElementById('zoomctl').onclick=e=>{const z=e.target.dataset&&e.target.dataset.z;if(!z)return;if(z==='fit')zoomAt(1,0,0);else zoomAt(G.zoom*(z==='in'?1.5:1/1.5),G.w/2,G.h/2)};
+document.getElementById('zoomctl').onclick=e=>{const z=e.target.dataset&&e.target.dataset.z;if(!z)return;if(z==='undo')return undo();if(z==='redo')return redo();if(z==='fit')zoomAt(1,0,0);else zoomAt(G.zoom*(z==='in'?1.5:1/1.5),G.w/2,G.h/2)};
 function tip(e){const el=document.getElementById('tip');const u=selU();
  if(ui.tab==='play'&&ui.hover&&ui.opts&&ui.opts.atk.has(ui.hover)){let s='';
   if(u&&!D(u).air){const info=ui.opts.atk.get(ui.hover),Tg=getTarget(ui.hover,u.o,u);
@@ -1591,18 +1623,40 @@ function clickPlay(k){
  lastClick=k;const ch=choices[cycleIdx];
  if(ch.u){ui.sel=ch.u.id;ui.city=null}else{ui.sel=null;ui.city={id:ch.c.id,d:ch.d}}
  refresh()}
+function prodCost(t,form){const c=UC[t]||[0];return form?Math.round(c[0]*(form===1?R.corpsCost:R.armyCost)):c[0]}
+/* Why unit type t (formation form) can't be placed for side o on tile k, or '' if it can. Used by clicks and by ⌘V. */
+function placeErr(t,o,k,form){
+ const d=UT[t],tt=T(k);if(!tt)return'Off the map';
+ const vr=vrOn();
+ if(vr){const pl=S.gm.side,c=cityAtCenter(k),e=encAt(k),a=aeroAt(k);
+  if(o!==pl)return`VS Rand: you only place ${S.names[pl]} units (you still move and fight for both sides)`;
+  if(d.air){if(!((c&&c.o===o)||(a&&a.o===o)))return'VS Rand: aircraft are built in your city center or aerodrome'}
+  else if(!((c&&c.o===o)||(e&&e.o===o)))return'VS Rand: units are built in your city center or encampment';
+  if(t==='general'&&(vr.gg[o]||0)>=1)return'VS Rand: one Great General per side';
+  syncLedger();const cost=prodCost(t,form),cap=vrCap(vr,S.turn),used=S.led[o].prod;
+  if(used+cost>cap)return`Production cap: ${used.toLocaleString()} used + ${cost} > ${cap.toLocaleString()} ⚙ this turn`}
+ if(d.air){if(freeSlots(k,o)<=0)return'No free air slot for '+S.names[o]+' here (needs own city center, aerodrome or an airstrip)'}
+ else{if(tt.t==='mountain')return'Units cannot stand on mountains';
+  const c=cityAtCenter(k),e=encAt(k);if((c&&c.o!==o)||(e&&e.o!==o))return'Enemy district';
+  if(unitsAt(k).some(x=>!isAir(x)&&x.o!==o))return'Enemy unit on this tile';
+  const L_=layer({t,o,pr:[]});if(!stackOK(k,o)&&unitsAt(k).some(x=>x.o===o&&layer(x)===L_))return'Stack limit: one '+L_+' unit per tile (units can only stack, for now, in your own city center or encampment)'}
+ return''}
+/* sp = {t, o, form, pr, era}. Placed units count as built this turn (cost ledger, production cap). */
+function placeUnit(sp,k,verb){const er=placeErr(sp.t,sp.o,k,sp.form||0);if(er)return flash(er);
+ act(()=>{const[q,r]=PK(k),d=UT[sp.t];const u=mkUnit(sp.t,sp.o,q,r);if(sp.form&&!d.air&&landMil(u)){u.form=sp.form;u.direct=true}
+  if(sp.pr&&sp.pr.length)u.pr=[...sp.pr];if(sp.era)u.era=sp.era;u.mp=maxMP(u);u.atk=attacksPer(u);S.units.push(u);ui.sel=u.id;
+  if(sp.t==='general'&&vrOn())S.gm.vr.gg[sp.o]=(S.gm.vr.gg[sp.o]||0)+1;
+  for(const x of S.units)if(!x.moved&&!x.acted){x.mp=maxMP(x)}
+  push((verb||'Place')+' '+S.names[sp.o]+' '+d.n+(u.form?u.form===1?' corps':' army':'')+(stacked(u)?' (stacked)':''))})}
 function clickUnits(k){
  const p=ui.place;
  if(p.t==='select'){const st=stackOrder(k);if(!st.length){ui.sel=null;refresh();return}if(lastClick===k)cycleIdx=(cycleIdx+1)%st.length;else cycleIdx=0;lastClick=k;ui.sel=st[cycleIdx].id;ui.city=null;refresh();return}
- if(p.t==='erase'){const us=unitsAt(k);if(us.length)act(()=>{const x=us[us.length-1];removeUnit(x);push('Delete '+D(x).n)});return}
- const d=UT[p.t];const t=T(k);
- if(d.air){if(freeSlots(k,p.o)<=0)return flash('No free air slot for '+S.names[p.o]+' here (needs own city center, aerodrome or an airstrip)');}
- else{if(t.t==='mountain')return flash('Units cannot stand on mountains');
-  const c=cityAtCenter(k),e=encAt(k);if((c&&c.o!==p.o)||(e&&e.o!==p.o))return flash('Enemy district');
-  if(unitsAt(k).some(x=>!isAir(x)&&x.o!==p.o))return flash('Enemy unit on this tile');
-  const tmp={t:p.t,o:p.o,q:0,r:0,pr:[]};const L_=layer(tmp);const ex=unitsAt(k).find(x=>x.o===p.o&&layer(x)===L_);if(ex)return flash('Stack limit: one '+L_+' unit per tile')}
- act(()=>{const[q,r]=PK(k);const u=mkUnit(p.t,p.o,q,r);const f=!d.air&&landMil(u)?(ui.pform&&ui.pform[p.t])||0:0;if(f){u.form=f;u.direct=true}S.units.push(u);ui.sel=u.id;
-  for(const x of S.units)if(!x.moved&&!x.acted){x.mp=maxMP(x)}push('Place '+S.names[p.o]+' '+d.n+(f?f===1?' corps':' army':''))})}
+ if(p.t==='erase')return eraseAt(k);
+ const d=UT[p.t],o=vrOn()?S.gm.side:p.o;
+ placeUnit({t:p.t,o,form:!d.air&&LANDMIL.has(d.c)?(ui.pform&&ui.pform[p.t])||0:0},k)}
+/* ⌘C / ⌘V (desktop): copy the selected unit, paste a fresh copy (same type, side, corps/army, promotions) on the tile under the pointer */
+function copyUnit(){const u=selU();if(!u)return flash('Select a unit to copy');ui.clip={t:u.t,o:u.o,form:isAir(u)?0:(u.form||0),pr:[...(u.pr||[])],era:u.era};note('Copied '+nm(u)+(u.form?u.form===1?' corps':' army':'')+' · ⌘V pastes it on the tile under the pointer')}
+function pasteUnit(){if(!ui.clip)return flash('Nothing copied yet (select a unit, ⌘C)');if(!ui.hover)return flash('Point at a tile on the map, then ⌘V');if(ui.tab!=='units'&&ui.tab!=='play')return flash('Paste units in the Play or Units tab');placeUnit(ui.clip,ui.hover,'Paste')}
 function paint(k,e){
  const b=ui.brush,t=T(k);let ch=false;
  if(b.cat==='t'&&t.t!==b.val){if(b.val==='mountain'&&(isDistrict(k)||unitsAt(k).length))return;
@@ -1617,7 +1671,11 @@ function paint(k,e){
   t.imp=v;t.ip=0;t.io=v?(ui.impSide??0):null;ch=true;paintLabel='Edit improvements'}
  if(b.cat==='border'){
   if(b.val==='x'){if(S.claims[k]&&!distAt(k)){delete S.claims[k];ch=true;paintLabel='Shrink city border'}}
-  else if(territory(k)===null&&t.t!=='mountain'||territory(k)===null){const n=nbrs(...PK(k)).map(cityOfTile).find(Boolean);if(n){S.claims[k]=n.id;ch=true;paintLabel='Extend city border'}else if(!e||e.type==='mousedown')flash('Border tiles must touch an existing city claim')}}
+  else if(territory(k)===null&&t.t!=='mountain'||territory(k)===null){const n=nbrs(...PK(k)).map(cityOfTile).find(Boolean);const vr_=vrOn();
+   if(n&&vr_&&n.orig!==S.gm.side){if(!e||e.type==='mousedown')flash('VS Rand: the opponent\'s borders are fixed');return}
+   if(n&&vr_&&dk(k,K(n.q,n.r))>3){if(!e||e.type==='mousedown')flash('VS Rand: borders reach at most 3 tiles out from the city center');return}
+   if(n&&vr_&&claimsOf(n)>=vr_.claims0[n.orig]+3){if(!e||e.type==='mousedown')flash('VS Rand: you can extend your border by 3 tiles at most');return}
+   if(n){S.claims[k]=n.id;ch=true;paintLabel='Extend city border'}else if(!e||e.type==='mousedown')flash('Border tiles must touch an existing city claim')}}
  if(b.cat==='fix'){const dd=distAt(k);
   if(b.val==='repair'){if(t.ip||t.rp||(dd&&(dd.d.p||dd.d.pb))){t.ip=0;t.rp=0;if(dd){dd.d.p=false;dd.d.pb=0}ch=true;paintLabel='Repair'}}
   else if(!e||e.type==='mousedown'){const o=dd&&(dd.d.b-(dd.d.pb||0)>0)?'b':dd&&!dd.d.p?'d':t.imp&&!t.ip&&!IMPS[t.imp].nopil?'i':t.rt&&!t.rp?'r':null;
@@ -1635,17 +1693,24 @@ function clickTerrain(k,e){
   const t=T(k);if(t.t==='mountain'||t.t==='lake')return flash('Not on mountains or lakes');if(isDistrict(k))return flash('Tile already has a district');
   const[q,r]=PK(k);
   t.imp='';t.ip=0;
+  if(b.val==='encampment'&&vrOn()&&dk(k,K(c.q,c.r))<2)return flash('An Encampment cannot be next to its city center (Civ VI rule)');
   if(b.val==='encampment'){if(unitsAt(k).some(u=>u.o!==c.o&&!isAir(u)))return flash('Enemy unit here');c.enc=mkDist('encampment',q,r,c)}
   else if(b.val==='aerodrome'){if(t.t!=='flat')return flash('Aerodromes need flat land');if(c.aero)for(const a of airAt(K(c.aero.q,c.aero.r)))removeUnit(a);c.aero=mkDist('aerodrome',q,r,c)}
   else{c.dists=c.dists.filter(d=>d.t!==b.val);c.dists.push(mkDist(b.val,q,r,c))}
   push('Place '+DT[b.val].n+' for '+c.name);refresh()}}
+function note(msg){const el=document.getElementById('banner');el.style.display='block';el.textContent=msg;clearTimeout(ui.flash);ui.flash=setTimeout(()=>renderTop(),1800)}
 function flash(msg){sfx('illegal');const el=document.getElementById('banner');el.style.display='block';el.textContent=msg;clearTimeout(ui.flash);ui.flash=setTimeout(()=>renderTop(),1800)}
 document.addEventListener('keydown',e=>{if(['INPUT','SELECT','BUTTON','TEXTAREA'].includes(e.target.tagName)&&e.key!=='Escape')return;
  if(e.key==='Escape'&&closeUnitInfo())return;
+ const mod=(e.metaKey||e.ctrlKey)&&!e.altKey,kl=e.key.toLowerCase();
+ if(mod&&kl==='z'){e.preventDefault();return e.shiftKey?redo():undo()}
+ if(mod&&kl==='y'){e.preventDefault();return redo()}
+ if(mod&&kl==='c'&&!e.shiftKey){if(String(window.getSelection()||''))return;e.preventDefault();return copyUnit()}
+ if(mod&&kl==='v'&&!e.shiftKey){e.preventDefault();return pasteUnit()}
  if(e.key==='Escape'){if(ui.pend){ui.pend=null;refresh()}else{ui.sel=null;ui.city=null;ui.action=null;refresh()}}
  else if(e.key==='Enter'&&e.shiftKey){e.preventDefault();endTurn()}
  else if(e.key==='Enter'){e.preventDefault();if(ui.pend)confirmPend()}
- else if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&{p:1,t:1,u:1,c:1,r:1}[e.key.toLowerCase()]){const m={p:'play',t:'terrain',u:'units',c:'cities',r:'rules'}[e.key.toLowerCase()];setTab(m)}
+ else if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&{p:1,t:1,u:1,c:1,r:1,g:1}[e.key.toLowerCase()]){const m={p:'play',t:'terrain',u:'units',c:'cities',r:'rules',g:'modes'}[e.key.toLowerCase()];setTab(m)}
  else if((e.key==='m'||e.key==='M')&&!e.metaKey&&!e.ctrlKey&&!e.altKey)setSound(!SFX.on);
  else if(e.key==='ArrowLeft'){e.preventDefault();goto(hi-1)}else if(e.key==='ArrowRight'){e.preventDefault();goto(hi+1)}
  else if((e.key==='f'||e.key==='F')&&ui.tab==='play'){const u=selU();if(u&&canAct(u)&&canFortify(u)&&!u.fz)act(()=>{u.fz=true;u.mp=0;push(`${nm(u)} fortifies`)})}});
@@ -1706,15 +1771,15 @@ function setTab(t){ui.tab=t;ui.action=null;ui.pend=null;if(t!=='play'&&t!=='unit
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
 document.getElementById('hfirst').onclick=()=>goto(0);document.getElementById('hprev').onclick=()=>goto(hi-1);document.getElementById('hnext').onclick=()=>goto(hi+1);document.getElementById('hlast').onclick=()=>goto(hist.length-1);
 document.getElementById('bsave').onclick=()=>{const name=prompt('Save file name','civ6-scenario-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-'));if(!name)return;
- const blob=new Blob([JSON.stringify({app:'civ6-bbg-sandbox',v:1,hi,hist})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name.replace(/\.json$/,'')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+ const blob=new Blob([JSON.stringify({app:'civ6-bbg-sandbox',v:1,hi,hist,vrp:VRP})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name.replace(/\.json$/,'')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 document.getElementById('bload').onclick=()=>document.getElementById('file').click();
-document.getElementById('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);if(!o.hist||!o.hist.length)throw 0;hist=o.hist;goto(Math.min(o.hi??hist.length-1,hist.length-1));ui.mapSize=S.N;autosave()}catch(err){alert('Not a valid sandbox save file.')}});e.target.value=''};
+document.getElementById('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);if(!o.hist||!o.hist.length)throw 0;hist=o.hist;VRP=Object.assign(VRP,o.vrp||{});goto(Math.min(o.hi??hist.length-1,hist.length-1));ui.mapSize=S.N;autosave()}catch(err){alert('Not a valid sandbox save file.')}});e.target.value=''};
 document.getElementById('bnew').onclick=()=>{if(confirm('Start a new empty '+(S?S.N:8)+'-hex map? (Save first if you want to keep this one.)'))newGame(S?S.N:8)};
 document.getElementById('bdemo').onclick=()=>{if(confirm('Load the demo scenario? (Save first if you want to keep this one.)'))demo()};
 /* ===================== PHONE LAYOUT =====================
    Phones get the map on top and one panel below it (beside it in landscape), switched with the sheet bar:
    Tools = the tab's sidebar (brushes, unit list, cities, rules, guide), Selected = selection and combat preview, Cost & log = cost table and history. */
-const SHLAB={play:'Guide',terrain:'Brushes',units:'Units',cities:'Cities',rules:'Rules'};
+const SHLAB={play:'Guide',terrain:'Brushes',units:'Units',cities:'Cities',rules:'Rules',modes:'Modes'};
 function setSheet(m){const b=document.body;b.classList.remove('sh-tools','sh-sel','sh-log');b.classList.add('sh-'+m);b.classList.remove('sh-min');ui.sheet=m;
  for(const x of document.querySelectorAll('#sheetbar [data-m]'))x.classList.toggle('on',x.dataset.m===m);syncSheetBar();layout();draw()}
 function syncSheetBar(){document.getElementById('shtools').textContent=SHLAB[ui.tab]||'Tools';document.getElementById('shmin').textContent=document.body.classList.contains('sh-min')?'▴':'▾'}
@@ -1725,12 +1790,149 @@ function applyPhone(){const ph=PHONEQ.matches,b=document.body;b.classList.toggle
 PHONEQ.addEventListener('change',applyPhone);LANDQ.addEventListener('change',applyPhone);
 window.addEventListener('resize',()=>{layout();draw()});
 
+/* ===================== GAME MODES =====================
+   S.gm = {side: the player's main side, vr: VS Rand settings + state}. Everything lives in S, so history, undo and saves cover it.
+   VS Rand: the other side (opponent) gets a random city layout and builds a random army up to a production cap (FC production only),
+   then keeps building as the cap grows. Its build queue is kept per setup in VRP (outside the history), so stepping back in the log
+   and replaying rebuilds exactly the same units, in the same places, as far as the earlier run went. */
+const VR={capMin:1000,capMax:15000,gdrAt:9000};
+const VR_LAND=['infantry','mech_inf','at_crew','modern_at','machine_gun','artillery','rocket_art','tank','modern_armor','helicopter','spec_ops','gdr'],
+ VR_AIR=['biplane','fighter','jet_fighter','bomber','jet_bomber'],VR_SUP=['aa_gun','mobile_sam','obs_balloon','drone','medic','convoy','engineer'];
+const VR_W={infantry:1,mech_inf:1,at_crew:.7,modern_at:.7,machine_gun:.6,artillery:.8,rocket_art:.8,tank:1,modern_armor:1,helicopter:.6,spec_ops:.4,gdr:.5,
+ aa_gun:1,mobile_sam:1,obs_balloon:.35,drone:.6,medic:.6,convoy:.5,engineer:.4,biplane:.9,fighter:1,jet_fighter:1,bomber:.8,jet_bomber:.8};
+const VR_MIX=[[5,3,2],[6,2,2],[6,3,1]];
+let VRP={};// build queues: setup id -> [[unit type, 'e'|'c'], ...]
+function gmDefault(){return{side:0,vr:{on:false,cap:4000,growth:200,dyn:false,every:5,pct:20}}}
+const vrOn=()=>S.gm&&S.gm.vr.on&&S.gm.vr.sid?S.gm.vr:null;
+const vrCity=o=>S.cities.find(c=>c.orig===o);
+const vrN=cap=>Math.max(0,Math.min(1,(cap-VR.capMin)/(VR.capMax-VR.capMin)));
+const vrCat=t=>UT[t].air?1:UT[t].c==='support'?2:0;
+function pickW(a,w){const s=w.reduce((x,y)=>x+y,0);if(!(s>0))return a[Math.floor(Math.random()*a.length)];let r=Math.random()*s;for(let i=0;i<a.length;i++){r-=w[i];if(r<=0)return a[i]}return a[a.length-1]}
+const rndOf=a=>a[Math.floor(Math.random()*a.length)];
+function shuffled(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+/* growth added at the end of turn i; with dynamic growth the base growth changes by pct % every `every` turns */
+function vrGrowth(vr,i){let g=vr.growth;if(vr.dyn)g*=Math.pow(1+vr.pct/100,Math.floor((i-1)/Math.max(1,vr.every)));return Math.max(0,Math.round(g))}
+function vrCap(vr,turn){let c=vr.cap+(vr.capAdj||0);for(let i=1;i<turn;i++)c+=vrGrowth(vr,i);return c}
+/* preferred era (4 modern, 5 atomic, 6 information): later with a higher cap, and drifting later every turn the cap grows */
+function vrMu(vr){return Math.min(6.4,3.9+2*vrN(vr.cap)+(vr.growth>0?.1*(S.turn-1):0))}
+const vrEraW=(t,mu)=>{const e=Math.max(4,ERAS.indexOf(UT[t].e));return Math.exp(-((e-mu)**2)/(2*.75*.75))};
+const hxy=k=>{const[q,r]=PK(k);return[SQ3*(q+r/2),1.5*r]};
+/* cosine between (tile - city) and (other city - city): > 0 means the tile is on the half facing the other city */
+function vrDot(k,c,oth){const[x,y]=hxy(k),[cx_,cy_]=hxy(K(c.q,c.r)),[ox,oy]=hxy(K(oth.q,oth.r)),ax=x-cx_,ay=y-cy_,bx=ox-cx_,by=oy-cy_,l=Math.hypot(ax,ay)*Math.hypot(bx,by);return l?(ax*bx+ay*by)/l:0}
+const vrFace=(k,c,oth)=>vrDot(k,c,oth)>.05;
+const vrTerr=c=>Object.keys(S.tiles).filter(k=>cityOfTile(k)===c);
+const vrLand=k=>T(k).t!=='mountain'&&T(k).t!=='lake';
+const claimsOf=c=>Object.values(S.claims).filter(id=>id===c.id).length;
+/* one random border tile for city c: touching its territory, unowned, within 3 of the center, compact shapes preferred */
+function vrGrowOne(c){const own=new Set(vrTerr(c)),ck=K(c.q,c.r),fr=new Set();
+ for(const k of own)for(const n of nbrs(...PK(k)))if(T(n)&&!own.has(n)&&territory(n)===null&&dk(n,ck)<=3)fr.add(n);
+ const F=[...fr];if(!F.length)return false;
+ S.claims[pickW(F,F.map(n=>{const on=nbrs(...PK(n)).filter(m=>own.has(m)).length;return on*on*(4-dk(n,ck))}))]=c.id;return true}
+function vrImp(t){const W=t.f==='woods'?{lumbermill:.6,camp:.4}:t.f==='rainforest'?{plantation:.5,lumbermill:.3,camp:.2}:t.f==='marsh'?{plantation:.5,camp:.3,oilwell:.2}
+  :t.t==='hills'?{mine:.6,wind:.15,quarry:.1,pasture:.15}:{farm:.55,pasture:.1,quarry:.05,solar:.15,plantation:.1,oilwell:.05};
+ const ks=Object.keys(W).filter(v=>IMPS[v].ok(t));return ks.length?pickW(ks,ks.map(v=>W[v])):''}
+/* railroad: city center -> encampment -> an edge of the borders, kept on the half facing the other city where it can be */
+function vrRail(c,oth){if(!c||!c.enc)return false;const ck=K(c.q,c.r),ek=K(c.enc.q,c.enc.r),own=new Set(vrTerr(c));
+ const ok=k=>own.has(k)&&vrLand(k);
+ const path=(a,b)=>{const dd={[a]:0},pv={},done=new Set();for(;;){let cur=null,bv=INF;for(const k in dd)if(!done.has(k)&&dd[k]<bv){bv=dd[k];cur=k}if(cur===null)return null;if(cur===b)break;done.add(cur);
+   for(const n of nbrs(...PK(cur))){if(!T(n)||!(ok(n)||n===b))continue;const w=1+(vrFace(n,c,oth)||n===ck?0:6)+Math.random()*.6;if(dd[n]===undefined||dd[cur]+w<dd[n]){dd[n]=dd[cur]+w;pv[n]=cur}}}
+  const p=[b];while(p[0]!==a)p.unshift(pv[p[0]]);return p};
+ const edges=[...own].filter(k=>ok(k)&&k!==ek&&k!==ck&&vrFace(k,c,oth)&&nbrs(...PK(k)).some(n=>T(n)&&!own.has(n)));
+ const far=edges.filter(k=>dk(k,ek)>=1&&dk(k,ck)>=2),E=far.length?far:edges,e=E.length?pickW(E,E.map(k=>vrDot(k,c,oth)**2+.05)):null;
+ const p1=path(ck,ek);if(!p1)return false;const p2=e?path(ek,e)||[]:[];
+ for(const k of[...p1,...p2]){const t=T(k);t.rt='rail';t.rp=0;delete t.ar}return true}
+function vrBuildOpp(oc,pc,n){const ck=K(oc.q,oc.r),terr=vrTerr(oc).filter(k=>k!==ck);
+ const free=k=>vrLand(k)&&!isDistrict(k),put=(ty,k)=>{T(k).imp='';T(k).ip=0;const[q,r]=PK(k);const d=mkDist(ty,q,r,oc);if(ty==='encampment')oc.enc=d;else if(ty==='aerodrome')oc.aero=d;else oc.dists.push(d)};
+ // encampment: facing half, not next to the city center (Civ VI rule)
+ let c=terr.filter(k=>free(k)&&vrFace(k,oc,pc)&&dk(k,ck)>=2);if(!c.length)c=terr.filter(k=>free(k)&&vrFace(k,oc,pc));if(!c.length)c=terr.filter(free);if(c.length)put('encampment',rndOf(c));
+ // aerodrome: flat land anywhere in the borders
+ c=terr.filter(k=>free(k)&&T(k).t==='flat');const cf=c.filter(k=>!T(k).f);if(cf.length)c=cf;if(c.length)put('aerodrome',rndOf(c));
+ // other districts: more with a higher cap
+ for(const ty of shuffled(['campus','commercial','theater','holy','industrial','entertainment','neighborhood']).slice(0,1+Math.round(3*n))){c=terr.filter(free);const f2=c.filter(k=>!T(k).f);if(f2.length)c=f2;if(!c.length)break;put(ty,rndOf(c))}
+ // improvements: 80 % of the usable tiles covered at the lowest cap, up to 100 % at the highest
+ const E=terr.filter(vrLand),need=Math.ceil((.8+.2*n)*E.length);let have=E.filter(isDistrict).length;
+ for(const k of shuffled(E.filter(k=>!isDistrict(k)))){if(have>=need)break;const v=vrImp(T(k));if(v){Object.assign(T(k),{imp:v,ip:0,io:oc.o});have++}}}
+function vrBases(o){const c=vrCity(o),b=[];if(c&&c.o===o){b.push(K(c.q,c.r));if(c.aero)b.push(K(c.aero.q,c.aero.r))}
+ for(const k in S.tiles)if(T(k).imp==='airstrip'&&!T(k).ip&&territory(k)===o)b.push(k);return b}
+const vrStripSpots=o=>Object.keys(S.tiles).filter(k=>territory(k)===o&&IMPS.airstrip.ok(T(k))&&!isDistrict(k)&&T(k).imp!=='airstrip'&&!unitsAt(k).some(u=>u.o!==o));
+/* air room: a free slot, or a flat featureless tile where the opponent can lay an airstrip (3 slots) */
+function vrAirRoom(o){return vrBases(o).some(k=>freeSlots(k,o)>0)||vrStripSpots(o).length>0}
+function vrChoose(o){const vr=S.gm.vr,mine=S.units.filter(u=>u.o===o&&u.t!=='general'),cnt=[0,0,0],tc={};
+ for(const u of mine){cnt[vrCat(u.t)]++;tc[u.t]=(tc[u.t]||0)+1}
+ if((vr.engMade||0)<2)return'engineer';// at least two Military Engineers first
+ const N=mine.length,r=vr.ratio,cw=[0,1,2].map(i=>i===1&&!vrAirRoom(o)?0:Math.max(.02,r[i]*(N+1)-cnt[i])**2);
+ const ci=pickW([0,1,2],cw),mu=vrMu(vr),cap=vrCap(vr,S.turn);
+ const pool=[VR_LAND,VR_AIR,VR_SUP][ci].filter(t=>t!=='gdr'||cap>=VR.gdrAt);
+ return pickW(pool,pool.map(t=>VR_W[t]*vrEraW(t,mu)/(1+.35*(tc[t]||0))))}
+function vrSpawn(t,o,at){const c=vrCity(o);if(!c||c.o!==o)return null;let k;
+ if(UT[t].air){k=vrBases(o).find(b=>freeSlots(b,o)>0);if(!k){const sp=vrStripSpots(o);if(!sp.length)return null;const pref=sp.filter(x=>!T(x).imp);k=rndOf(pref.length?pref:sp);Object.assign(T(k),{imp:'airstrip',ip:0,io:o})}}
+ else k=at==='e'&&c.enc?K(c.enc.q,c.enc.r):K(c.q,c.r);
+ const[q,r]=PK(k),u=mkUnit(t,o,q,r);S.units.push(u);if(t==='engineer')S.gm.vr.engMade=(S.gm.vr.engMade||0)+1;return u}
+/* the opponent decides what to build first, then waits until the cap leaves room for it */
+function vrProduce(){const vr=S.gm.vr,o=1-S.gm.side,c=vrCity(o);if(!c||c.o!==o)return[];const Q=VRP[vr.sid]=VRP[vr.sid]||[],made=[];
+ for(let g=0;g<400;g++){if(!Q[vr.pi])Q[vr.pi]=[vrChoose(o),c.enc&&Math.random()<.5?'e':'c'];const[t,at]=Q[vr.pi];
+  syncLedger();if(S.led[o].prod+UC[t][0]>vrCap(vr,S.turn))break;
+  vr.pi++;if(vrSpawn(t,o,at))made.push(t)}
+ syncLedger();return made}
+const vrNext=()=>{const vr=S.gm.vr,Q=VRP[vr.sid];return Q&&Q[vr.pi]?Q[vr.pi][0]:null};
+function madeStr(m){const c={};for(const t of m)c[t]=(c[t]||0)+1;return Object.keys(c).map(t=>(c[t]>1?c[t]+' ':'')+UT[t].n).join(', ')}
+/* Full setup (enable for the first time, or 🎲): terrain stays; units, districts, borders, improvements and non-river roads are rebuilt; back to turn 1 */
+function vrSetup(label){const G_=S.gm,vr=G_.vr,pl=G_.side,op=1-pl;
+ S.units=[];S.claims={};S.turn=1;S.led={0:newLed(),1:newLed()};S.best={};
+ for(const k in S.tiles){const t=S.tiles[k];t.imp='';t.ip=0;t.io=null;if(!t.ar){t.rt='';t.rp=0}}
+ for(const c of S.cities){c.o=c.orig;c.hp=c.maxHp;c.walls=c.maxWalls;c.enc=null;c.aero=null;c.dists=[];c.struck=false;c.hit=false}
+ riverRoads();
+ const w=VR_MIX.map(()=>Math.random()+.15),ws=w.reduce((a,b)=>a+b,0),ratio=[0,1,2].map(i=>VR_MIX.reduce((s,m,j)=>s+m[i]*w[j],0)/ws/10);
+ Object.assign(vr,{sid:Date.now().toString(36)+Math.random().toString(36).slice(2,6),pi:0,engMade:0,ratio,pRail:false,gg:{0:0,1:0},capAdj:0,on:true});
+ const oc=vrCity(op),pc=vrCity(pl),n=vrN(vr.cap),oT=7+Math.round(4+10*n);
+ // borders: grow both cities a tile at a time; the player ends exactly 3 tiles smaller
+ let og=true,pg=true;while(og||pg){if(og)og=vrTerr(oc).length<oT&&vrGrowOne(oc);if(pg)pg=vrTerr(pc).length<oT-3&&vrGrowOne(pc)}
+ const want=vrTerr(oc).length-3;while(vrTerr(pc).length>want){const ks=Object.keys(S.claims).filter(k=>S.claims[k]===pc.id);if(!ks.length)break;ks.sort((a,b)=>dk(b,K(pc.q,pc.r))-dk(a,K(pc.q,pc.r)));delete S.claims[ks[0]]}
+ vr.claims0={[pl]:claimsOf(pc),[op]:claimsOf(oc)};
+ vrBuildOpp(oc,pc,n);vrRail(oc,pc);
+ const era=ERAS[Math.max(4,Math.min(6,Math.round(vrMu(vr))))];
+ for(const[o,k]of[[op,oc.enc&&Math.random()<.5?K(oc.enc.q,oc.enc.r):K(oc.q,oc.r)],[pl,K(pc.q,pc.r)]]){const[q,r]=PK(k),g=mkUnit('general',o,q,r);g.era=era;S.units.push(g);vr.gg[o]=1}
+ const made=vrProduce();ui.sel=null;ui.city=null;ui.action=null;ui.place.o=pl;
+ push((label||'VS Rand setup')+` · ${S.names[op]} builds ${made.length} units`,true)}
+/* checkbox: first time = setup; later = restrictions back on, cap raised so the side that spent the most still fits */
+function vrEnable(on){const vr=S.gm.vr;
+ if(!on){vr.on=false;return push('VS Rand off (sandbox rules)')}
+ if(!vr.sid){if(!confirm('VS Rand rebuilds units, districts, borders, improvements and routes (terrain stays) and starts again at turn 1. ⌘Z undoes it. Continue?'))return renderLeft();return vrSetup()}
+ vr.on=true;syncLedger();const need=Math.max(S.led[0].prod,S.led[1].prod)-vrCap(vr,S.turn);let l='VS Rand back on';
+ if(need>0){vr.capAdj=(vr.capAdj||0)+need;l+=` · cap raised ${need.toLocaleString()} ⚙ to fit`}push(l)}
+function renderModes(){
+ const G_=S.gm,vr=G_.vr,pl=G_.side,op=1-pl,live=!!vrOn();
+ L.append(h('h3',null,'Play as'),h('div',{class:'seg'},...[0,1].map(p=>h('button',{class:pl===p?'on':'',style:`border-left:4px solid ${COL[p]}`,onclick:()=>{if(pl===p)return;act(()=>{G_.side=p;ui.place.o=p;if(live)vrSetup('VS Rand: play as '+S.names[p]);else push('Gamemode: play as '+S.names[p])})}},S.names[p]))),
+  h('div',{class:'muted small'},'Your main side. Game modes build the other side (the opponent). You still move and fight for both.'),h('h3',null,'Game modes'));
+ const sl=(lab,key,min,max,step,fmt,after)=>{const out=h('b',null,fmt(vr[key]));return h('div',{class:'gmsl'},h('span',null,lab),out,
+  h('input',{type:'range',min,max,step,value:vr[key],oninput:e=>{out.textContent=fmt(+e.target.value)},onchange:e=>{act(()=>{vr[key]=+e.target.value;if(after&&after())return;push('Gamemode: '+lab+' '+fmt(vr[key]),false,'Gamemode: '+lab)})}}))};
+ const g=v=>Math.round(v).toLocaleString();
+ const card=h('div',{class:'gmcard'+(live?' on':'')},
+  h('div',{class:'gmh'},h('label',{class:'ck'},h('input',{type:'checkbox',...(vr.on?{checked:''}:{}),onchange:e=>act(()=>vrEnable(e.target.checked))}),h('b',null,'VS Rand')),h('span',{class:'sp'}),
+   vr.on?h('button',{title:'Shuffle: start again from turn 1 with a new random setup',onclick:()=>{if(confirm('Re-roll VS Rand from turn 1? (⌘Z undoes it)'))act(()=>vrSetup('VS Rand shuffled'))}},'🎲 Shuffle'):null),
+  h('div',{class:'muted small'},`${S.names[op]} gets a random encampment, aerodrome, railroad and army; you build ${S.names[pl]}'s. Terrain is never touched.`),
+  sl('Production cap','cap',VR.capMin,VR.capMax,250,v=>g(v)+' ⚙',()=>{if(live&&S.turn===1){vrSetup('VS Rand: cap '+g(vr.cap));return true}}),
+  h('div',{class:'muted small'},`Total production (FC, not upkeep) each side may have built. Higher = later-era units, bigger borders, more developed tiles. GDRs join the opponent's pool at ${g(VR.gdrAt)} ⚙ or more. On turn 1 a change re-rolls the setup.`),
+  sl('Cap growth per turn','growth',0,1000,25,v=>v?'+'+g(v)+' ⚙':'none'),
+  h('label',{class:'ck small'},h('input',{type:'checkbox',...(vr.dyn?{checked:''}:{}),onchange:e=>act(()=>{vr.dyn=e.target.checked;push('Gamemode: dynamic growth '+(vr.dyn?'on':'off'))})}),'Dynamic growth'),
+  ...(vr.dyn?[sl('Change every','every',1,20,1,v=>v+' turn'+(v>1?'s':'')),sl('Change by','pct',-50,100,5,v=>(v>0?'+':'')+v+' %')]:[]));
+ if(vr.sid){const cap=vrCap(vr,S.turn),oc=vrCity(op),pc=vrCity(pl),nx=vrNext(),mine=S.units.filter(u=>u.o===op&&u.t!=='general'),cnt=[0,0,0];for(const u of mine)cnt[vrCat(u.t)]++;
+  const st=h('div',{class:'gmst'},!live?h('div',{class:'neg'},'Off: sandbox rules. Ticking it again keeps the board and brings the limits back.'):null,
+   h('div',null,`Turn ${S.turn} cap: `,h('b',null,g(cap)+' ⚙'),vrGrowth(vr,S.turn)?` (+${g(vrGrowth(vr,S.turn))} next turn)`:''),
+   ...[pl,op].map(o=>h('div',{style:`color:${COLL[o]}`},`${S.names[o]}${o===pl?' (you)':''}: ${g(S.led[o].prod)} / ${g(cap)} ⚙ used`)),
+   nx?h('div',null,`${S.names[op]} next: ${UT[nx].n} (${UC[nx][0]} ⚙, `+(S.led[op].prod+UC[nx][0]<=cap?'fits now)':`needs ${g(S.led[op].prod+UC[nx][0]-cap)} more)`)):null,
+   h('div',{class:'muted'},`Mix land · air · support: aim ${vr.ratio.map(x=>(x*10).toFixed(1)).join(' · ')}, now ${cnt.join(' · ')}`),
+   pc?h('div',{class:'muted'},`Your border: ${vrTerr(pc).length} tiles (${S.names[op]} ${oc?vrTerr(oc).length:0}); you may extend ${Math.max(0,vr.claims0[pl]+3-claimsOf(pc))} more`):null,
+   live&&S.turn===1&&pc?h('div',{class:(pc.enc&&pc.aero)?'pos':'neg'},`Before ending turn 1: ${pc.enc?'✔':'✘'} Encampment · ${pc.aero?'✔':'✘'} Aerodrome (Terrain → Districts). Your railroad is laid when turn 1 ends.`):null);
+  card.append(st)}
+ L.append(h('div',{class:'gmcards'},card))}
+
 /* ===================== SETUP ===================== */
-function newGame(N){S=newState(N);R=S.rules;ui.mapSize=N;ui.sel=null;ui.city=null;ui.action=null;hist=[];hi=-1;
+function newGame(N){const og=S&&S.gm;S=newState(N);S.gm=og?{side:og.side,vr:{on:false,cap:og.vr.cap,growth:og.vr.growth,dyn:og.vr.dyn,every:og.vr.every,pct:og.vr.pct}}:gmDefault();R=S.rules;ui.mapSize=N;ui.sel=null;ui.city=null;ui.action=null;hist=[];hi=-1;
  if(ui.closeN)setCloseness(ui.closeN,true);genRivers(2);riverRoads();S.riverFollow=true;
  push('New '+N+'-hex map'+(S.close&&S.close.a+S.close.b?` (cities ${S.close.a+S.close.b} closer)`:''),true)}
 function demo(){
- S=newState(8);R=S.rules;ui.mapSize=8;hist=[];hi=-1;ui.sel=null;ui.city=null;
+ S=newState(8);S.gm=gmDefault();R=S.rules;ui.mapSize=8;hist=[];hi=-1;ui.sel=null;ui.city=null;
  const set=(k,o)=>Object.assign(T(k),o);
  set('3,0',{t:'hills'});set('4,-1',{f:'woods'});set('4,1',{t:'hills',f:'woods'});set('3,2',{t:'mountain'});set('4,2',{t:'mountain'});set('5,-3',{t:'mountain'});
  set('2,-2',{f:'marsh'});set('5,1',{f:'floodplains'});
@@ -1745,7 +1947,7 @@ function demo(){
  startFor(0);startFor(1);push('Demo scenario',true)}
 (function boot(){
  try{if(localStorage.getItem('civ6bbg-fold'))document.getElementById('left').classList.add('folded'),document.getElementById('fold').textContent='▶ Panel'}catch(e){}
- try{const o=JSON.parse(localStorage.getItem('civ6bbg-sandbox')||'null');if(o&&o.hist&&o.hist.length){hist=o.hist;goto(Math.min(o.hi,hist.length-1));ui.mapSize=S.N;return}}catch(e){}
+ try{const o=JSON.parse(localStorage.getItem('civ6bbg-sandbox')||'null');if(o&&o.hist&&o.hist.length){hist=o.hist;VRP=o.vrp||{};goto(Math.min(o.hi,hist.length-1));ui.mapSize=S.N;return}}catch(e){}
  demo()})();
 applyPhone();
 /* Offline: when served over http(s) (e.g. GitHub Pages), a service worker keeps a copy on the device. Opening the file directly skips this. */
