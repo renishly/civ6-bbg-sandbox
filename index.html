@@ -1796,10 +1796,12 @@ window.addEventListener('resize',()=>{layout();draw()});
    VS Rand: the other side (opponent) gets a random city layout and builds a random army up to a production cap (FC production only),
    then keeps building as the cap grows. Its build queue is kept per setup in VRP (outside the history), so stepping back in the log
    and replaying rebuilds exactly the same units, in the same places, as far as the earlier run went. */
-const VR={capMin:1000,capMax:15000,atomicAt:6000,gdrAt:9000,infoAt:11000};
-/* Era floor: once the current cap reaches a threshold, units with a newer upgrade (in this sandbox's unit list) below that era can't be built by either side.
-   Units with no upgrade here (Machine Gun, Helicopter, Spec Ops, Medic, Supply Convoy, Military Engineer, Great General) are always allowed. */
-const VR_UPG={infantry:'mech_inf',at_crew:'modern_at',artillery:'rocket_art',tank:'modern_armor',aa_gun:'mobile_sam',obs_balloon:'drone',biplane:'fighter',fighter:'jet_fighter',bomber:'jet_bomber'};
+const VR={capMin:1000,capMax:15000,atomicAt:6000,infoAt:11000,gdrAt:13000};
+/* Era level: the current cap sets one era for both sides (Modern, Atomic from atomicAt, Information from infoAt). In each unit line only the
+   newest unit at or below that era can be built: a line with no unit of that era keeps its older one, a line whose first unit is newer has none yet.
+   Giant Death Robots need their own, higher threshold. */
+const VR_LINES=[['infantry','mech_inf'],['at_crew','modern_at'],['artillery','rocket_art'],['tank','modern_armor'],['aa_gun','mobile_sam'],['obs_balloon','drone'],
+ ['biplane','fighter','jet_fighter'],['bomber','jet_bomber'],['machine_gun'],['helicopter'],['spec_ops'],['medic'],['convoy'],['engineer']];
 const VR_LAND=['infantry','mech_inf','at_crew','modern_at','machine_gun','artillery','rocket_art','tank','modern_armor','helicopter','spec_ops','gdr'],
  VR_AIR=['biplane','fighter','jet_fighter','bomber','jet_bomber'],VR_SUP=['aa_gun','mobile_sam','obs_balloon','drone','medic','convoy','engineer'];
 const VR_W={infantry:1,mech_inf:1,at_crew:.7,modern_at:.7,machine_gun:.6,artillery:.8,rocket_art:.8,tank:1,modern_armor:1,helicopter:.6,spec_ops:.4,gdr:.5,
@@ -1819,10 +1821,14 @@ function vrGrowth(vr,i){let g=vr.growth;if(vr.dyn)g*=Math.pow(1+vr.pct/100,Math.
 function vrCap(vr,turn){let c=vr.cap+(vr.capAdj||0);for(let i=1;i<turn;i++)c+=vrGrowth(vr,i);return c}
 /* preferred era (4 modern, 5 atomic, 6 information): later with a higher cap, and drifting later every turn the cap grows */
 const ERAN=['Classical','Medieval','Renaissance','Industrial','Modern','Atomic','Information','Future'];
-function vrMinEra(vr){const c=vrCap(vr,S.turn);return c>=VR.infoAt?6:c>=VR.atomicAt?5:4}
+function vrEra(vr){const c=vrCap(vr,S.turn);return c>=VR.infoAt?6:c>=VR.atomicAt?5:4}
 /* why unit type t can't be built this turn in VS Rand ('' = allowed) */
-function vrBan(t,vr){const c=vrCap(vr,S.turn);if(t==='gdr'&&c<VR.gdrAt)return`Giant Death Robots unlock at a ${VR.gdrAt.toLocaleString()} ⚙ cap (now ${c.toLocaleString()})`;
- const m=vrMinEra(vr);if(VR_UPG[t]&&ERAS.indexOf(UT[t].e)<m)return`${UT[t].n} is obsolete: at a ${(m===6?VR.infoAt:VR.atomicAt).toLocaleString()} ⚙ cap both sides build ${ERAN[m]}-era units or later`;return''}
+function vrBan(t,vr){const c=vrCap(vr,S.turn),E=vrEra(vr),g=v=>v.toLocaleString();
+ if(t==='gdr')return c<VR.gdrAt?`Giant Death Robots unlock at a ${g(VR.gdrAt)} ⚙ cap (now ${g(c)})`:'';
+ const line=VR_LINES.find(l=>l.includes(t));if(!line)return'';const ei=x=>ERAS.indexOf(UT[x].e),cur=line.filter(x=>ei(x)<=E).pop();
+ if(cur===t)return'';
+ if(ei(t)>E)return`${UT[t].n} is ${ERAN[ei(t)]}-era: above this turn's ${ERAN[E]} era level (${g(c)} ⚙ cap)`;
+ return`${UT[t].n} is obsolete: ${UT[cur].n} is the ${ERAN[E]}-era version both sides build now`}
 const hxy=k=>{const[q,r]=PK(k);return[SQ3*(q+r/2),1.5*r]};
 /* cosine between (tile - city) and (other city - city): > 0 means the tile is on the half facing the other city */
 function vrDot(k,c,oth){const[x,y]=hxy(k),[cx_,cy_]=hxy(K(c.q,c.r)),[ox,oy]=hxy(K(oth.q,oth.r)),ax=x-cx_,ay=y-cy_,bx=ox-cx_,by=oy-cy_,l=Math.hypot(ax,ay)*Math.hypot(bx,by);return l?(ax*bx+ay*by)/l:0}
@@ -1897,7 +1903,7 @@ function vrSetup(label){const G_=S.gm,vr=G_.vr,pl=G_.side,op=1-pl;
  const want=vrTerr(oc).length-3;while(vrTerr(pc).length>want){const ks=Object.keys(S.claims).filter(k=>S.claims[k]===pc.id);if(!ks.length)break;ks.sort((a,b)=>dk(b,K(pc.q,pc.r))-dk(a,K(pc.q,pc.r)));delete S.claims[ks[0]]}
  vr.claims0={[pl]:claimsOf(pc),[op]:claimsOf(oc)};
  vrBuildOpp(oc,pc,n);vrRail(oc,pc);
- const era=ERAS[vrMinEra(vr)];
+ const era=ERAS[vrEra(vr)];
  for(const[o,k]of[[op,oc.enc&&Math.random()<.5?K(oc.enc.q,oc.enc.r):K(oc.q,oc.r)],[pl,K(pc.q,pc.r)]]){const[q,r]=PK(k),g=mkUnit('general',o,q,r);g.era=era;S.units.push(g);vr.gg[o]=1}
  const made=vrProduce();ui.sel=null;ui.city=null;ui.action=null;ui.place.o=pl;
  push((label||'VS Rand setup')+` · ${S.names[op]} builds ${made.length} units`,true)}
@@ -1919,7 +1925,7 @@ function renderModes(){
    vr.on?h('button',{title:'Shuffle: start again from turn 1 with a new random setup',onclick:()=>{if(confirm('Re-roll VS Rand from turn 1? (⌘Z undoes it)'))act(()=>vrSetup('VS Rand shuffled'))}},'🎲 Shuffle'):null),
   h('div',{class:'muted small'},`${S.names[op]} gets a random encampment, aerodrome, railroad and army; you build ${S.names[pl]}'s. Terrain is never touched.`),
   sl('Production cap','cap',VR.capMin,VR.capMax,250,v=>g(v)+' ⚙',()=>{if(live&&S.turn===1){vrSetup('VS Rand: cap '+g(vr.cap));return true}}),
-  h('div',{class:'muted small'},`Total production (FC, not upkeep) each side may have built. Higher = bigger borders and more developed tiles. Era floor for both sides: Atomic from ${g(VR.atomicAt)} ⚙, Information from ${g(VR.infoAt)} ⚙ (older units with an upgrade are greyed out). GDRs from ${g(VR.gdrAt)} ⚙. On turn 1 a change re-rolls the setup.`),
+  h('div',{class:'muted small'},`Total production (FC, not upkeep) each side may have built. Higher = bigger borders and more developed tiles. Era level for both sides: Modern, Atomic from ${g(VR.atomicAt)} ⚙, Information from ${g(VR.infoAt)} ⚙. Each unit line only offers its newest unit at or below that era (the rest are greyed out). GDRs from ${g(VR.gdrAt)} ⚙. On turn 1 a change re-rolls the setup.`),
   sl('Cap growth per turn','growth',0,1000,25,v=>v?'+'+g(v)+' ⚙':'none'),
   h('label',{class:'ck small'},h('input',{type:'checkbox',...(vr.dyn?{checked:''}:{}),onchange:e=>act(()=>{vr.dyn=e.target.checked;push('Gamemode: dynamic growth '+(vr.dyn?'on':'off'))})}),'Dynamic growth'),
   ...(vr.dyn?[sl('Change every','every',1,20,1,v=>v+' turn'+(v>1?'s':'')),sl('Change by','pct',-50,100,5,v=>(v>0?'+':'')+v+' %')]:[]));
@@ -1928,7 +1934,7 @@ function renderModes(){
    h('div',null,`Turn ${S.turn} cap: `,h('b',null,g(cap)+' ⚙'),vrGrowth(vr,S.turn)?` (+${g(vrGrowth(vr,S.turn))} next turn)`:''),
    ...[pl,op].map(o=>h('div',{style:`color:${COLL[o]}`},`${S.names[o]}${o===pl?' (you)':''}: ${g(S.led[o].prod)} / ${g(cap)} ⚙ used`)),
    nx?h('div',null,`${S.names[op]} next: ${UT[nx].n} (${UC[nx][0]} ⚙, `+(S.led[op].prod+UC[nx][0]<=cap?'fits now)':`needs ${g(S.led[op].prod+UC[nx][0]-cap)} more)`)):null,
-   h('div',null,`Era floor: ${ERAN[vrMinEra(vr)]}`+(vrMinEra(vr)<6?` · ${ERAN[vrMinEra(vr)+1]} at ${g(vrMinEra(vr)===4?VR.atomicAt:VR.infoAt)} ⚙`:'')+` · GDRs ${vrCap(vr,S.turn)>=VR.gdrAt?'allowed':'from '+g(VR.gdrAt)+' ⚙'}`),
+   h('div',null,`Era level: ${ERAN[vrEra(vr)]}`+(vrEra(vr)<6?` · ${ERAN[vrEra(vr)+1]} at ${g(vrEra(vr)===4?VR.atomicAt:VR.infoAt)} ⚙`:'')+` · GDRs ${vrCap(vr,S.turn)>=VR.gdrAt?'allowed':'from '+g(VR.gdrAt)+' ⚙'}`),
    h('div',{class:'muted'},`Mix land · air · support: aim ${vr.ratio.map(x=>(x*10).toFixed(1)).join(' · ')}, now ${cnt.join(' · ')}`),
    pc?h('div',{class:'muted'},`Your border: ${vrTerr(pc).length} tiles (${S.names[op]} ${oc?vrTerr(oc).length:0}); you may extend ${Math.max(0,vr.claims0[pl]+3-claimsOf(pc))} more`):null,
    live&&S.turn===1&&pc?h('div',{class:(pc.enc&&pc.aero)?'pos':'neg'},`Before ending turn 1: ${pc.enc?'✔':'✘'} Encampment · ${pc.aero?'✔':'✘'} Aerodrome (Terrain → Districts). Your railroad is laid when turn 1 ends.`):null);
