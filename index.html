@@ -279,7 +279,7 @@ const RULE_UI=[
  ['Damage',[['rng','Base-game RNG (BBG: off)','b'],['rngLo','RNG low ×','n'],['rngHi','RNG high ×','n'],['wounded','Wounded penalty (−1 per 10 HP)','b']]],
  ['Flanking & support',[['milTrad','Military Tradition unlocked','b'],['flank','Flanking per unit','n'],['support','Support per unit','n'],['supportVsRanged','Support also vs ranged/air','b']]],
  ['Terrain & fortify',[['hills','Hills defense','n'],['woods','Woods/Rainforest defense','n'],['marsh','Marsh defense','n'],['flood','Floodplains defense (units on floodplains)','n'],['river','River-crossing attack','n'],['fortPer','Fortify per turn (BBG 2)','n'],['fortMax','Fortify max (BBG 4)','n'],['fortImp','Fort improvement defense','n'],['los','Line of sight for ranged','b']]],
- ['Class modifiers',[['meleeVsAC','Melee vs anti-cav','n'],['acVsCav','Anti-cav vs cavalry','n'],['bombardVsUnits','Bombard vs units','n'],['artVsCity','Artillery/Rocket vs city center','n'],['siegeDefRanged','Siege defending vs ranged','n'],['armorTerr','Modern Armor territory bonus','n'],['corps','Corps','n'],['army','Army','n'],['icSupport','Interception support per adjacent fighter/AA','n'],['corpsCost','Corps trained directly: × unit cost','n'],['armyCost','Army trained directly: × unit cost','n']]],
+ ['Class modifiers',[['meleeVsAC','Melee vs anti-cav','n'],['acVsCav','Anti-cav vs cavalry','n'],['bombardVsUnits','Bombard vs units','n'],['artVsCity','Artillery/Rocket vs city center','n'],['siegeDefRanged','Siege defending vs ranged','n'],['armorTerr','Modern Armor territory bonus','n'],['corps','Corps','n'],['army','Army','n'],['icSupport','Interception support per other same-kind fighter/AA covering the target','n'],['corpsCost','Corps trained directly: × unit cost','n'],['armyCost','Army trained directly: × unit cost','n']]],
  ['City strength (auto)',[['cityBestMinus','Strongest unit minus','n'],['cityWallsCS','Walls bonus (BBG 1+5+3)','n'],['cityDistrict','Per district','n'],['cityHills','On hills','n'],['cityCapital','Capital','n'],['cityRsNone','Ranged if no ranged units','n']]],
  ['Walls & cities',[['meleeWall','Melee damage to walls ×','n'],['rangedWall','Ranged damage to walls ×','n'],['cityRange','City/encampment strike range','n'],['cityHeal','City heal / turn','n'],['captureHp','HP after capture','n']]],
  ['Great General',[['ggEra','Era restriction (own era +1)','b'],['ggCS','Combat bonus','n'],['ggMP','Movement bonus','n'],['ggRadius','Radius','n']]],
@@ -537,8 +537,8 @@ function getTarget(k,o,att){
  const pf=att&&isAir(att)?S.units.filter(f=>isAir(f)&&f.patrol&&f.o!==o&&patrolKey(f)===k).sort((a,b)=>D(b).cs-D(a).cs)[0]:null;
  if(pf&&cls(att)==='fighter')return{u:pf,patrol:true};// a fighter must dogfight the patrolling plane, never the unit beneath
  const m=milAt(k);if(m&&m.o!==o)return{u:m};
- if(pf)return{u:pf,patrol:true};// empty tile: a bomber hits the patrolling plane (ground ranged/siege units cannot target aircraft)
- if(att&&att.t==='spec_ops'){const s=unitsAt(k).find(x=>x.o!==o&&cls(x)==='support');if(s)return{u:s,soft:true}}
+// Bombers don't dogfight (Civilopedia); land ranged/siege units cannot target aircraft.
+// BBG hides the base-game Priority Target command, so no unit (aircraft, Spec Ops) can target support units directly.
  return null}
 
 /* ===================== LINE OF SIGHT ===================== */
@@ -657,8 +657,9 @@ function baseCap(k,o){
  return cap}
 const airAt=k=>unitsAt(k).filter(isAir);
 function freeSlots(k,o){return baseCap(k,o)-airAt(k).filter(x=>x.o===o).length}
-/* Interception support (Fandom Air combat): +5 per friendly patrolling fighter (air) or anti-air unit (ground) adjacent to the target tile, not counting the unit itself. */
-function icSup(me,k,air,self){return S.units.filter(x=>x!==self&&x.o===me.o&&(air?isAir(x)&&cls(x)==='fighter'&&x.patrol&&dk(patrolKey(x),k)===1:!isAir(x)&&aaStr(x)>0&&dk(ukey(x),k)===1)).length}
+/* Interception support: +5 per other friendly unit of the same kind covering the target tile, the target tile included.
+   Fighters support fighters (patrol tile within R.patrolRadius of the target); anti-air units support anti-air (within 1). The two kinds do not support each other. */
+function icSup(me,k,air,self){return S.units.filter(x=>x!==self&&x.o===me.o&&(air?isAir(x)&&cls(x)==='fighter'&&x.patrol&&dk(patrolKey(x),k)<=R.patrolRadius:!isAir(x)&&aaStr(x)>0&&dk(ukey(x),k)<=1)).length}
 function airSequence(u,k,real){
  const steps=[],Tg=getTarget(k,u.o,u);if(!Tg)return null;const[tq,tr]=PK(k),tt={q:tq,r:tr};
  let A={...u};
@@ -666,7 +667,9 @@ function airSequence(u,k,real){
  if(ints.length){
   let I=ints[0],bv=-INF;for(const f of ints){const v=calcStr({u:f},{u:A},'intercept',true).v;if(v>bv){bv=v;I=f}}
   const ex=exchange({u:I,isup:icSup(I,k,true,I)},{u:A},'intercept',real);
-  steps.push({k:'intercept',I,ex,dA:ex.defDmg,dI:ex.attDmg});A.hp-=ex.defDmg;
+  const dog=cls(u)==='fighter';// Civilopedia: an intercepted fighter must fight the interceptor and never reaches its target
+  steps.push({k:'intercept',I,ex,dA:ex.defDmg,dI:ex.attDmg,dog});A.hp-=ex.defDmg;
+  if(dog)return{steps,Tg,hpLeft:Math.max(0,A.hp),dog:true};
  }
  if(A.hp>0){
   const aas=S.units.filter(x=>x.o!==u.o&&aaStr(x)>0&&!isAir(x)&&dist(x,tt)<=1);
@@ -789,7 +792,7 @@ function attack(u,k,info){
 function airStrike(u,k){
  const seq=airSequence(u,k,true);if(!seq)return;const parts=[];
  for(const st of seq.steps){
-  if(st.k==='intercept'){u.hp-=st.dA;st.I.hp-=st.dI;parts.push(`intercepted by ${D(st.I).n} (−${st.dA}, dealt −${st.dI})`);if(st.I.hp<=0){removeUnit(st.I);parts.push('interceptor destroyed')}}
+  if(st.k==='intercept'){u.hp-=st.dA;st.I.hp-=st.dI;parts.push(st.dog?`dogfight with ${D(st.I).n} (−${st.dA}, dealt −${st.dI}); target not reached`:`intercepted by ${D(st.I).n} (−${st.dA}, dealt −${st.dI})`);if(st.I.hp<=0){removeUnit(st.I);parts.push('interceptor destroyed')}}
   else if(st.k==='aa'){u.hp-=st.dA;parts.push(`${D(st.G).n} fire −${st.dA}`)}
   else{const ex=st.ex,Tg=st.Tg;
    if(Tg.dist){const dd=Tg.dist.d;dd.walls-=ex.wallDmg;dd.hp-=ex.hpDmg;Tg.dist.city.hit=true;parts.push(`${dnm(Tg)} ${ex.wallDmg?'−'+ex.wallDmg+' walls ':''}${ex.hpDmg?'−'+ex.hpDmg+' HP':''}`)}
@@ -1531,7 +1534,7 @@ function previewEl(u,k,info){
  const rng=R.rng?'Expected values (RNG on)':'';
  if(D(u).air){const seq=airSequence(u,k,false);let hp=u.hp;
   for(const st of seq.steps){const me={u:{...u,hp}};
-   if(st.k==='intercept'){box.append(vsEl({u:st.I},me,st.ex,KIND.intercept,'Patrolling fighter intercepts first.'));hp-=st.dA}
+   if(st.k==='intercept'){box.append(vsEl({u:st.I},me,st.ex,st.dog?KIND.dogfight:KIND.intercept,st.dog?'A patrolling fighter intercepts: the dogfight replaces the strike, and the target is not hit.':'Patrolling fighter intercepts first.'));hp-=st.dA}
    if(st.k==='aa'){box.append(vsEl({u:st.G},me,st.ex,KIND.aa,'Anti-air fire over the target.'));hp-=st.dA}
    if(st.k==='strike')box.append(vsEl(me,st.Tg,st.ex,'✈ Air strike',rng))}
   if(seq.hpLeft<=0)box.append(h('div',{class:'notes neg'},D(u).n+' is shot down before striking.'));
@@ -1765,8 +1768,8 @@ function unitInfo(){return[
   ['spec_ops',['Paradrop: if it starts the turn in your territory and has not moved, it can drop up to 7 tiles away (12 from an Airstrip or Aerodrome). It cannot move further that turn.','Ranged attack with range 2.','B:+10 combat and ranged strength, sight 3.']],
   ['gdr',['Moves and fights on water at full strength (never embarks).','Has its own anti-air strength; the Drone AA promotion raises it to 140.','B:Combat 140, anti-air 120.']]]],
  ['Support','support',[
-  ['aa_gun',['Shoots at air units attacking any tile within 1 of it, before the strike.','Defends against air strikes with its anti-air strength.',`Interception support: +${R.icSupport} for every other friendly anti-air unit or patrolling fighter next to the target.`]],
-  ['mobile_sam',['Shoots at air units attacking any tile within 1 of it, before the strike; defends against air strikes with anti-air strength.',`Interception support: +${R.icSupport} per other friendly anti-air unit or patrolling fighter next to the target.`,'B:Anti-air 125, 5 movement, unlocked at Satellites.','B:−5 anti-air vs planes.']],
+  ['aa_gun',['Shoots at air units attacking any tile within 1 of it, before the strike.','Defends against air strikes with its anti-air strength.',`Interception support: +${R.icSupport} per other friendly anti-air unit within 1 tile of the target, the target tile included (fighters support only fighters).`]],
+  ['mobile_sam',['Shoots at air units attacking any tile within 1 of it, before the strike; defends against air strikes with anti-air strength.',`Interception support: +${R.icSupport} per other friendly anti-air unit within 1 tile of the target, the target tile included (fighters support only fighters).`,'B:Anti-air 125, 5 movement, unlocked at Satellites.','B:−5 anti-air vs planes.']],
   ['obs_balloon',['+1 range to adjacent friendly siege units.']],
   ['drone',['+1 range and +5 bombard strength to adjacent friendly siege units.']],
   ['medic',[`Adjacent friendly units heal +${R.healMedic} extra per turn (does not stack with a Supply Convoy).`,'B:+1 movement to adjacent melee, anti-cavalry and ranged units.','B:Unlocked at Military Science, cheaper.']],
@@ -1775,7 +1778,7 @@ function unitInfo(){return[
   ['general',[`+${R.ggCS} combat strength and +${R.ggMP} movement to friendly land units within ${R.ggRadius} tiles`+(R.ggEra?' of its era or the next one.':'.'),'Cannot attack; captured or killed when an enemy military unit enters its tile unless escorted.','Can link with a military and a support unit.']]]],
  ['Air','air',[
   ['biplane',['Fighter: patrol a tile to intercept air attacks within range; no enemy unit may enter the patrolled tile.','Can strike ground units and dogfight other planes.','B:Combat 75, ranged 70.']],
-  ['fighter',['Fighter: patrols, intercepts, dogfights and strikes ground units. Enemy units cannot enter its patrol tile.','A patrolling fighter can be attacked: fighters dogfight it; bombers, and city/encampment strikes within range, can hit it only when no enemy land unit is on the tile. Land ranged and siege units cannot target aircraft.','B:Combat 95, ranged 95.']],
+  ['fighter',['Fighter: patrols, intercepts, dogfights and strikes ground units. Enemy units cannot enter its patrol tile.','A fighter attacking anything inside an enemy patrol zone is intercepted by the strongest patrolling fighter covering the target: they dogfight, and the target is not hit.','Bombers cannot dogfight it. City/encampment strikes within range can hit it only when no enemy land unit is on the tile. Land ranged and siege units cannot target aircraft.','B:Combat 95, ranged 95.']],
   ['jet_fighter',['Fighter: patrols, intercepts, dogfights and strikes ground units. Enemy units cannot enter its patrol tile.','B:Combat 105, ranged 105.']],
   ['bomber',['Bombards cities, districts and units (bombard penalty vs units applies).','Cannot intercept; vulnerable to fighters and anti-air on the way in.','B:Combat 80, bombard 105.']],
   ['jet_bomber',['Bombards cities, districts and units (bombard penalty vs units applies).','Cannot intercept; vulnerable to fighters and anti-air on the way in.','B:Combat 85, bombard 115.']]]]]}
