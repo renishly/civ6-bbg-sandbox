@@ -348,7 +348,7 @@ function mkDist(t,q,r,c){const d={t,q,r,b:DT[t].bld.length,pb:0,p:false};if(t===
 function cityOfTile(k){const[q,r]=PK(k);for(const c of S.cities)if(dist(c,{q,r})<=1)return c;const id=S.claims&&S.claims[k];return id?S.cities.find(c=>c.id===id)||null:null}
 function territory(k){const c=cityOfTile(k);return c?c.o:null}
 function hasRoute(k){const t=T(k);if(!t)return'';if(t.rt&&!t.rp)return t.rt;return cityAtCenter(k)?'road':''}
-function mkUnit(t,o,q,r){const d=UT[t];const u={id:S.nid++,t,o,q,r,hp:100,mp:0,atk:0,moved:false,acted:false,noMove:false,fz:false,fort:0,pr:[],form:0,mod:0,patrol:false};if(d.charges)u.ch=d.charges;if(t==='general')u.era=d.e;u.mp=maxMP(u);u.atk=attacksPer(u);return u}
+function mkUnit(t,o,q,r){const d=UT[t];const u={id:S.nid++,t,o,q,r,hp:100,mp:0,atk:0,moved:false,acted:false,noMove:false,fz:false,fort:0,pr:[],form:0,mod:0,patrol:false,pt:S.turn};if(d.charges)u.ch=d.charges;if(t==='general')u.era=d.e;u.mp=maxMP(u);u.atk=attacksPer(u);return u}
 
 /* ===================== UNIT DERIVED STATS ===================== */
 function ggNear(u){
@@ -568,6 +568,8 @@ function enemyZOC(k,o){
  return false}
 /* Fandom Air combat (Civ6): "Enemy units cannot enter the tile fighters are patrolling." */
 const patrolBlock=(o,k)=>S.units.some(f=>isAir(f)&&f.patrol&&f.o!==o&&patrolKey(f)===k);
+/* after a melee kill the attacker advances, unless an enemy fighter patrols over the tile or the attacker was placed this turn (VS Rand) */
+const canAdvance=(u,k)=>!patrolBlock(u.o,k)&&!newHere(u);
 function blocked(u,k){
  if(!isAir(u)&&patrolBlock(u.o,k))return true;
  const c=cityAtCenter(k);if(c&&c.o!==u.o)return true;const e=encAt(k);if(e&&e.o!==u.o&&e.enc.hp>0)return true;
@@ -590,11 +592,8 @@ function tunnelExits(k){
   const near=new Set([k,...nbrs(...PK(k))]);
   for(const q of portals)for(const n of nbrs(...PK(q))){const t=T(n);if(t&&t.t!=='mountain'&&!isWater(n)&&!near.has(n))out.add(n)}}
  return out}
-/* Building a tunnel bores straight through the range: a second portal appears on the last mountain tile along the line
-   from the engineer through the tunnel tile, so one tunnel already links both sides. */
-function boreTunnel(from,p,o){const[aq,ar]=PK(from),[pq,pr]=PK(p),dq=pq-aq,dr=pr-ar;let m=p;
- for(;;){const nx=K(PK(m)[0]+dq,PK(m)[1]+dr),t=T(nx);if(!t||t.t!=='mountain')break;m=nx}
- for(const k of[p,m]){const t=T(k);t.imp='tunnel';t.io=o;t.tl=k===p?m:p}return m}
+/* One charge builds one tunnel, on the chosen mountain tile only. */
+function buildTunnel(k,o){const t=T(k);t.imp='tunnel';t.ip=0;t.io=o;delete t.tl}
 /* Civ VI zone of control (community-documented):
    - entering an enemy ZOC tile does NOT remove remaining MP: the unit can still attack with it,
      and may shift to another tile that is also in enemy ZOC, but may not leave the ZOC this turn;
@@ -614,14 +613,18 @@ function linkCandidates(u){if(!linkable(u))return[];const mates=linkMates(u),hav
 function doLink(u,x){const id=u.lk||x.lk||S.nid++;for(const y of[u,...linkMates(u),x,...linkMates(x)])y.lk=id}
 /* Corps / armies on the board: two of the same unit → corps, a corps and one more → army. The selected unit stays,
    the adjacent one is absorbed; the formation keeps the promotions of whichever has more, and both must still have movement. */
-function formOptions(u){if(!u||!landMil(u)||isAir(u)||u.form>=2||u.mp<=0||u.noMove)return[];
- return nbrs(...PK(ukey(u))).flatMap(n=>unitsAt(n).filter(x=>x.o===u.o&&x.t===u.t&&landMil(x)&&x.mp>0&&!x.noMove&&(u.form||0)+(x.form||0)<=1))}
+/* VS Rand: a unit cannot move on the turn it was placed or built (u.pt = that turn). It may still attack from where it stands. */
+const newHere=u=>!!vrOn()&&u.pt===S.turn;
+const stuck=u=>!!u.noMove||newHere(u);
+function formOptions(u){if(!u||!landMil(u)||isAir(u)||u.form>=2||u.mp<=0||stuck(u))return[];
+ return nbrs(...PK(ukey(u))).flatMap(n=>unitsAt(n).filter(x=>x.o===u.o&&x.t===u.t&&landMil(x)&&x.mp>0&&!stuck(x)&&(u.form||0)+(x.form||0)<=1))}
 function doForm(u,x){const n=(u.form||0)+(x.form||0)+1,paid=(u.fcN||1+(u.form||0))+(x.fcN||1+(x.form||0));
  if((x.pr||[]).length>(u.pr||[]).length)u.pr=[...x.pr];u.hp=Math.round((u.hp+x.hp)/2);u.form=n;u.fcN=paid;u.mp=0;u.acted=true;u.moved=true;u.fz=false;u.fort=0;
  if(x.cvg){u.cvg=(u.cvg||0)+x.cvg}removeUnit(x);return n===1?'corps':'army'}
 function tidyLinks(){for(const u of S.units){if(u.link){const x=S.units.find(y=>y.id===u.link);if(x&&x.link===u.id&&!u.lk){u.lk=x.lk=Math.min(u.id,x.id)}delete u.link}}// old two-unit links
  for(const u of S.units)if(u.lk&&!linkMates(u).length)delete u.lk}
-function reach(u){const M=linkMates(u);if(!M.length)return reach0(u);const m0=u.mp,all=[u,...M],mil=all.find(landMil),mp=x=>x===u?u.mp:x.noMove?0:x.mp;
+const stay=u=>{const s=ukey(u);return{best:{[s]:u.mp},prev:{},tun:{},st:{[s]:s+'|0'},pS:{},zoc:{},start:s,s0:s+'|0'}};
+function reach(u){const M=linkMates(u);if([u,...M].some(newHere))return stay(u);if(!M.length)return reach0(u);const m0=u.mp,all=[u,...M],mil=all.find(landMil),mp=x=>x===u?u.mp:x.noMove?0:x.mp;
  u.mp=mil&&hasP(mil,'escort')?mp(mil):Math.min(...all.map(mp));try{return reach0(u)}finally{u.mp=m0}}
 function reach0(u){
  const s=ukey(u),noZ=ignoresZOC(u),full=u.mp>=maxMP(u)&&!u.moved;
@@ -689,20 +692,20 @@ function computeOpts(){
   if(!canAct(u))return o;const d=D(u),s=ukey(u);
   if(d.air){
    if(u.acted)return o;
-   if(ui.action==='patrol'){const rg=range(u);for(const k in S.tiles){const tr=territory(k);if(dk(k,s)<=rg&&(tr===null||tr===u.o))o.patrol.add(k)}return o}
-   if(ui.action==='rebase'){for(const k in S.tiles)if(k!==s&&dk(k,s)<=d.mp&&freeSlots(k,u.o)>0)o.rebase.add(k);return o}
+   if(ui.action==='patrol'){const rg=range(u);for(const k in S.tiles){const tr=territory(k);if(dk(k,s)<=rg&&(tr===null||tr===u.o)&&(k===s||!newHere(u))&&!unitsAt(k).some(x=>x.o!==u.o&&!isAir(x)))o.patrol.add(k)}return o}
+   if(ui.action==='rebase'){if(newHere(u))return o;for(const k in S.tiles)if(k!==s&&dk(k,s)<=d.mp&&freeSlots(k,u.o)>0)o.rebase.add(k);return o}
    const rg=range(u),fs=posKey(u);for(const k in S.tiles)if(dk(k,fs)<=rg&&getTarget(k,u.o,u))o.atk.set(k,{how:atkKind(u),from:fs});
    return o}
-  if(ui.action==='para'){const rg=(T(s).imp==='airstrip'||aeroAt(s))?12:7;for(const k in S.tiles)if(k!==s&&dk(k,s)<=rg&&!isWater(k)&&!blocked(u,k)&&standable(u,k)&&!unitsAt(k).some(x=>x.o!==u.o))o.para.add(k);return o}
+  if(ui.action==='para'){if(newHere(u))return o;const rg=(T(s).imp==='airstrip'||aeroAt(s))?12:7;for(const k in S.tiles)if(k!==s&&dk(k,s)<=rg&&!isWater(k)&&!blocked(u,k)&&standable(u,k)&&!unitsAt(k).some(x=>x.o!==u.o))o.para.add(k);return o}
   if(ui.action==='tunnel'){for(const n of nbrs(...PK(s)))if(T(n)&&T(n).t==='mountain'&&T(n).imp!=='tunnel'&&!impBlock('tunnel',n,u.o))o.tunnel.add(n);return o}
-  const rc=u.noMove?{best:{[s]:u.mp},prev:{},tun:{},st:{[s]:s+'|0'},pS:{},zoc:{},start:s,s0:s+'|0'}:reach(u);o.move=rc;
+  const rc=u.noMove?stay(u):reach(u);o.move=rc;
   if(!ui.action)for(const n of nbrs(...PK(s))){if(!T(n))continue;const sw=swapInfo(u,n,rc);if(sw&&sw.ok)o.swap.set(n,sw)}
   const kind=atkKind(u),stk=stacked(u);
   if(kind&&u.atk>0&&u.mp>0){
    if(kind==='melee'){
     for(const k in rc.best){if(rc.best[k]<=0)continue;if(k===s&&stk)continue;if(k!==s&&(!standable(u,k)||unitsAt(k).some(x=>x.o!==u.o)))continue;
      for(const n of nbrs(...PK(k))){if(!T(n))continue;if(cliffAt(k,n)&&!hasP(u,'commando')&&u.t!=='gdr')continue;const tg=getTarget(n,u.o,u);const cap=cityAtCenter(n);
-      if(!tg)continue;const cur=o.atk.get(n);
+      if(!tg||(cap&&cap.o!==u.o&&cap.hp<=0&&newHere(u)))continue;const cur=o.atk.get(n);
       if(!cur||k===s||(cur.from!==s&&rc.best[k]>rc.best[cur.from]))o.atk.set(n,{how:'melee',from:k,capture:!!(cap&&cap.o!==u.o&&cap.hp<=0)})}}
    }else if(!stk&&!emb(u)&&!(d.c==='siege'&&u.moved&&!hasP(u,'expertcrew')&&maxMP(u)<d.mp+1)){
     const rg=range(u);for(const k in S.tiles){if(k===s||dk(k,s)>rg)continue;const tg=getTarget(k,u.o,u);if(!tg)continue;if(tg.dist&&tg.dist.d.hp<=0)continue;
@@ -732,9 +735,9 @@ function enterTile(u,k){
    their tiles. Both must be able to enter the other's tile with the movement they have left (a unit with full MP can always
    move one tile); a fortified, alerted or exhausted unit cannot be swapped. Each pays its own cost; entering enemy ZOC ends its move. */
 function stepCost(u,a,b){const c=moveCost(u,a,b);if(c>=INF)return INF;const river=S.rivers[ekey(a,b)]&&!(hasRoute(a)&&hasRoute(b))&&!hasP(u,'amphibious')&&u.t!=='helicopter';return river?c+R.riverMP:c}
-function swapInfo(u,k,rc){const s=ukey(u);if(isAir(u)||dk(s,k)!==1||isWater(s)!==isWater(k)||u.mp<=0||u.noMove)return null;
- const B=unitsAt(k).find(x=>x.o===u.o&&!isAir(x)&&layer(x)===layer(u));if(!B||unitsAt(k).some(x=>x.o!==u.o))return null;
- const why=B.fz?'is fortified':B.mp<=0||B.noMove?'has no movement left':'';
+function swapInfo(u,k,rc){const s=ukey(u);if(isAir(u)||dk(s,k)!==1||isWater(s)!==isWater(k)||u.mp<=0||stuck(u))return null;
+ const B=unitsAt(k).find(x=>x.o===u.o&&!isAir(x)&&layer(x)===layer(u));if(!B||unitsAt(k).some(x=>x.o!==u.o)||patrolBlock(u.o,k)||patrolBlock(u.o,s))return null;
+ const why=B.fz?'is fortified':newHere(B)?'was placed this turn':B.mp<=0||B.noMove?'has no movement left':'';
  const cu=stepCost(u,s,k),cb=stepCost(B,k,s);
  const okU=cu<INF&&(cu<=u.mp||u.mp>=maxMP(u)),okB=cb<INF&&(cb<=B.mp||B.mp>=maxMP(B));
  return{B,cu,cb,ok:!why&&okU&&okB,why:why||(!okU?'not enough movement':!okB?nm(B)+' cannot move there':'')}}
@@ -762,6 +765,7 @@ function capture(c,u){
  const old=c.o;c.o=u.o;c.hp=Math.min(c.maxHp,R.captureHp);c.walls=0;c.hit=true;c.struck=true;
  if(c.enc){c.enc.walls=0;c.enc.hp=Math.min(c.enc.hp,c.enc.maxHp);c.enc.struck=true}
  const k=K(c.q,c.r);const notes=[];for(const x of unitsAt(k))if(x.o===old&&!isAir(x)&&landMil(x)){removeUnit(x);notes.push(D(x).n+' destroyed')}notes.push(...enterTile(u,k));
+ for(const f of S.units)if(isAir(f)&&f.o!==u.o&&f.patrol&&patrolKey(f)===k){f.patrol=false;notes.push(D(f).n+' patrol ended')}// no patrols over enemy territory
  // enemy aircraft based in the captured city/aerodrome are lost; other units in territory stay
  if(c.aero){for(const x of airAt(K(c.aero.q,c.aero.r)))if(x.o===old){removeUnit(x);notes.push(D(x).n+' destroyed')}}
  return notes}
@@ -784,10 +788,10 @@ function attack(u,k,info){
  afterAttack(u,info.how);
  if(u.hp<=0){removeUnit(u);msg+=' · attacker destroyed'}
  if(Tg.u&&Tg.u.hp<=0){removeUnit(Tg.u);msg+=' · '+D(Tg.u).n+' destroyed';
-  if(info.how==='melee'&&u.hp>0&&!milAt(k)&&!cityAtCenter(k)&&!isWater(k)){const n2=enterTile(u,k);if(n2.length)msg+=' · '+n2.join(', ')}}
+  if(info.how==='melee'&&u.hp>0&&!milAt(k)&&!cityAtCenter(k)&&!isWater(k)&&canAdvance(u,k)){const n2=enterTile(u,k);if(n2.length)msg+=' · '+n2.join(', ')}}
  if(Tg.dist&&info.how==='melee'&&u.hp>0&&Tg.dist.d.hp<=0){
-  if(Tg.dist.center){const n2=capture(Tg.dist.city,u);msg+=` · ${Tg.dist.city.name} captured`+(n2.length?' · '+n2.join(', '):'')}
-  else if(!milAt(k))enterTile(u,k)}
+  if(Tg.dist.center){if(!newHere(u)){const n2=capture(Tg.dist.city,u);msg+=` · ${Tg.dist.city.name} captured`+(n2.length?' · '+n2.join(', '):'')}}
+  else if(!milAt(k)&&canAdvance(u,k))enterTile(u,k)}
  push(msg)}
 function airStrike(u,k){
  const seq=airSequence(u,k,true);if(!seq)return;const parts=[];
@@ -1087,8 +1091,6 @@ function draw(){
    cx.strokeStyle=rt==='rail'?'#2a2a2a':'#7a5a33';cx.lineWidth=rt==='rail'?s*.1:s*.09;cx.beginPath();cx.moveTo(x,y);cx.lineTo(mx,my);cx.stroke();
    if(rt==='rail'){cx.strokeStyle='#bbb';cx.lineWidth=1;cx.setLineDash([2,4]);cx.beginPath();cx.moveTo(x,y);cx.lineTo(mx,my);cx.stroke();cx.setLineDash([])}}
   if(!any){cx.fillStyle=rt==='rail'?'#2a2a2a':'#7a5a33';cx.beginPath();cx.arc(x,y,s*.09,0,7);cx.fill()}}
- for(const k in S.tiles){const t=S.tiles[k];if(t.imp!=='tunnel'||!t.tl||t.tl===k||k>t.tl||!T(t.tl))continue;const[x1,y1]=px(k),[x2,y2]=px(t.tl);// bore under the range
-  cx.save();cx.strokeStyle='rgba(15,15,15,.75)';cx.lineWidth=s*.08;cx.setLineDash([s*.12,s*.1]);cx.beginPath();cx.moveTo(x1,y1+.3*s);cx.lineTo(x2,y2+.3*s);cx.stroke();cx.restore()}
  // improvements
  for(const k in S.tiles){const t=T(k);if(!t.imp)continue;const[x,y]=px(k);
   if(t.imp==='fort'){cx.strokeStyle='#4a3b22';cx.lineWidth=2;cx.strokeRect(x-.42*s,y-.42*s,.84*s,.84*s)}
@@ -1419,6 +1421,7 @@ function renderSel(){
   if(u.pr.length)kv.append(...stat('Promotions',u.pr.map(p=>(PROMOS[d.c]||[]).find(x=>x[0]===p)?.[1]||p).join(', ')));
   if(d.air)kv.append(...stat('Status',u.patrol?'patrolling over '+(patrolKey(u)===ukey(u)?'its base':patrolKey(u))+(u.acted?' (done this turn)':''):u.acted?'done this turn':'ready'));
   SEL.append(kv);
+  if(newHere(u))SEL.append(h('div',{class:'small neg',style:'margin:4px 0'},'Placed this turn: it cannot move until next turn (VS Rand).'));
   if(stacked(u))SEL.append(h('div',{class:'small neg',style:'margin:4px 0'},'Stacked: shares the tile with another unit of its kind. It can move but cannot attack until one of them moves off.'));
   {const f=unitFC(u),v=unitVC(u),c=unitCVC(u),r=(k,x)=>h('tr',null,h('td',{class:'k'},k),h('td',null,x));
    SEL.append(h('table',{class:'ctab small',style:'margin-top:6px'},
@@ -1431,7 +1434,7 @@ function renderSel(){
   const btn=(lab,fn,dis,on)=>A.append(h('button',{class:on?'on':'',...(dis?{disabled:''}:{}),onclick:fn},lab));
   if(!can)SEL.append(h('div',{class:'muted small',style:'margin-top:6px'},"Not this side's turn."));
   else if(d.air){
-   btn('Rebase',()=>{ui.action=ui.action==='rebase'?null:'rebase';refresh()},u.acted,ui.action==='rebase');
+   btn('Rebase',()=>{ui.action=ui.action==='rebase'?null:'rebase';refresh()},u.acted||newHere(u),ui.action==='rebase');
    if(d.c==='fighter'){if(u.patrol)btn('Stop patrol',()=>act(()=>{u.patrol=false;u.acted=true;push(`${nm(u)} stops patrol`)}),false);btn(u.patrol?'Move patrol':'Patrol (deploy)',()=>{ui.action=ui.action==='patrol'?null:'patrol';refresh()},u.acted,ui.action==='patrol')}
   }else{
    for(const x of formOptions(u)){const kind=(u.form||0)+(x.form||0)?'army':'corps';btn(`Form ${kind} with ${D(x).n}${x.form?' corps':''} (${ukey(x)})`,()=>act(()=>{const r=doForm(u,x);push(`${nm(u)} forms ${r==='corps'?'a corps':'an army'}`)}),false)}
@@ -1439,7 +1442,7 @@ function renderSel(){
     for(const x of linkCandidates(u))btn('Link with '+D(x).n,()=>act(()=>{doLink(u,x);push(`${nm(u)} links with ${D(x).n}`)}),false)}
    if(canFortify(u))btn(u.fz?'Wake':'Fortify (F)',()=>act(()=>{u.fz=!u.fz;if(!u.fz)u.fort=0;else u.mp=0;push(`${nm(u)} ${u.fz?'fortifies':'wakes'}`)}),false,u.fz);
    btn('Skip',()=>act(()=>{u.mp=0;u.atk=0;push(`${nm(u)} skips`)}),u.mp<=0&&u.atk<=0);
-   if(d.para){const why=u.moved||u.acted?'already moved/acted this turn':territory(ukey(u))!==u.o?'must start in own territory':'';btn('Paradrop',()=>{ui.action=ui.action==='para'?null:'para';refresh()},!!why,ui.action==='para');if(why)SEL.append(h('div',{class:'muted small'},'Paradrop unavailable: '+why))}
+   if(d.para){const why=newHere(u)?'placed this turn':u.moved||u.acted?'already moved/acted this turn':territory(ukey(u))!==u.o?'must start in own territory':'';btn('Paradrop',()=>{ui.action=ui.action==='para'?null:'para';refresh()},!!why,ui.action==='para');if(why)SEL.append(h('div',{class:'muted small'},'Paradrop unavailable: '+why))}
    const po=pillageOpts(u),pc=hasP(u,'depredation')?1:R.pillageMP;for(const o of po)btn('Pillage '+o.name+' ('+pc+' MP)',()=>act(()=>doPillage(u,o)),u.mp<=0);
    if(u.t==='engineer'&&!emb(u)){const t=T(ukey(u)),k=ukey(u),dist_=isDistrict(k),noF=!t.f;
     const build=(lab,fn,ok,charge)=>btn(lab,()=>act(()=>{fn();if(charge)u.ch--;u.mp=0;u.acted=true;u.moved=true;if(u.ch<=0&&charge){removeUnit(u);push(`${nm(u)}: ${lab} (last charge used)`)}else push(`${nm(u)}: ${lab}`)}),!ok||u.mp<=0);
@@ -1452,7 +1455,7 @@ function renderSel(){
   }
   if(emb(u))SEL.append(h('div',{class:'muted small'},`Embarked: fixed defense ${R.embarkCS}, no terrain/fortify/support bonuses, gives no flanking or support, cannot fortify or make ranged attacks. Melee attacks from water get ${R.amphib} (Amphibious waives it). Heals only in own territory.`));
   SEL.append(A);
-  if(ui.action)SEL.append(h('div',{class:'muted small'},{patrol:'Click a tile within range (own or neutral territory) to patrol over it. From next turn it strikes from there. The fighter intercepts air attacks on targets within '+R.patrolRadius+' tile of it.',rebase:'Click a highlighted base (blue) to rebase.',para:'Click a purple tile to paradrop (7 tiles, 12 from an aerodrome/airstrip).',tunnel:'Click an adjacent mountain (yellow) to build a tunnel section.'}[ui.action]));
+  if(ui.action)SEL.append(h('div',{class:'muted small'},{patrol:'Click a tile within range (own or neutral territory) to patrol over it. From next turn it strikes from there. The fighter intercepts air attacks on targets within '+R.patrolRadius+' tile of it.',rebase:'Click a highlighted base (blue) to rebase.',para:'Click a purple tile to paradrop (7 tiles, 12 from an aerodrome/airstrip).',tunnel:'Click an adjacent mountain (yellow) to build a tunnel on that tile.'}[ui.action]));
   // preview
   const pk=ui.pend&&ui.pend.type==='atk'?ui.pend.k:ui.hover;if(pk&&ui.opts.atk.has(pk))SEL.append(previewEl(u,pk,ui.opts.atk.get(pk)));
   // sandbox editor
@@ -1626,7 +1629,7 @@ function confirmPend(){
  if(p.type==='patrol')return act(()=>{u.patrol=k===ukey(u)?true:k;u.acted=true;ui.action=null;push(`${nm(u)} patrols over ${k===ukey(u)?'its base':k}`)});
  if(p.type==='rebase')return act(()=>{u.q=PK(k)[0];u.r=PK(k)[1];u.acted=true;u.patrol=false;ui.action=null;push(`${nm(u)} rebases`)});
  if(p.type==='para')return act(()=>{const n=enterTile(u,k);u.mp=0;u.moved=true;u.acted=true;u.fz=false;u.fort=0;ui.action=null;push(`${nm(u)} paradrops to ${k}`+(n.length?' · '+n.join(', '):''))});
- if(p.type==='tunnel')return act(()=>{boreTunnel(ukey(u),k,u.o);u.ch--;u.mp=0;u.acted=true;u.moved=true;ui.action=null;const last=u.ch<=0;if(last)removeUnit(u);push(`${nm(u)}: mountain tunnel portal`+(last?' (last charge used)':''))});
+ if(p.type==='tunnel')return act(()=>{buildTunnel(k,u.o);u.ch--;u.mp=0;u.acted=true;u.moved=true;ui.action=null;const last=u.ch<=0;if(last)removeUnit(u);push(`${nm(u)}: mountain tunnel`+(last?' (last charge used)':''))});
  if(p.type==='swap')return act(()=>{const B=o.swap.get(k).B;doSwap(u,B);push(`${nm(u)} swaps with ${nm(B)}`)});
  if(p.type==='move')return act(()=>{const n=doMove(u,k,o.move);push(`${nm(u)} moves`+(o.move.tun[k]?' through tunnel':'')+(n&&n.length?' · '+n.join(', '):''))});
  if(p.type==='strike'){const c=S.cities.find(x=>x.id===ui.city.id);return act(()=>cityStrike(c,ui.city.d,k))}
@@ -1662,6 +1665,7 @@ function placeErr(t,o,k,form){
  else{if(tt.t==='mountain')return'Units cannot stand on mountains';
   const c=cityAtCenter(k),e=encAt(k);if((c&&c.o!==o)||(e&&e.o!==o))return'Enemy district';
   if(unitsAt(k).some(x=>!isAir(x)&&x.o!==o))return'Enemy unit on this tile';
+  if(patrolBlock(o,k))return'An enemy fighter patrols over this tile';
   const L_=layer({t,o,pr:[]});if(!stackOK(k,o)&&unitsAt(k).some(x=>x.o===o&&layer(x)===L_))return'Stack limit: one '+L_+' unit per tile (units can only stack, for now, in your own city center or encampment)'}
  return''}
 /* sp = {t, o, form, pr, era}. Placed units count as built this turn (cost ledger, production cap). */
@@ -1774,7 +1778,7 @@ function unitInfo(){return[
   ['drone',['+1 range and +5 bombard strength to adjacent friendly siege units.']],
   ['medic',[`Adjacent friendly units heal +${R.healMedic} extra per turn (does not stack with a Supply Convoy).`,'B:+1 movement to adjacent melee, anti-cavalry and ranged units.','B:Unlocked at Military Science, cheaper.']],
   ['convoy',[`Adjacent friendly units heal +${R.healConvoy} extra per turn (does not stack with a Medic).`,'+1 movement to adjacent friendly land units.']],
-  ['engineer',['Builds Roads, and Railroads for 1 Iron without using a charge.','Uses a charge for each Fort, Airstrip or Mountain Tunnel; the unit is consumed when its last charge is used.','A tunnel opens a portal on both sides of the mountain range.','Cannot remove Woods or Rainforest (only Builders can).','B:3 movement and 3 charges; unlocked at Engineering, built with a Barracks or Stable.']],
+  ['engineer',['Builds Roads, and Railroads for 1 Iron without using a charge.','Uses a charge for each Fort, Airstrip or Mountain Tunnel; the unit is consumed when its last charge is used.','Each charge builds one tunnel, on the mountain tile you pick. Units cross it to the other side; tunnels on the same mountain range are linked, so a range two or more tiles thick needs a tunnel at each end.','Cannot remove Woods or Rainforest (only Builders can).','B:3 movement and 3 charges; unlocked at Engineering, built with a Barracks or Stable.']],
   ['general',[`+${R.ggCS} combat strength and +${R.ggMP} movement to friendly land units within ${R.ggRadius} tiles`+(R.ggEra?' of its era or the next one.':'.'),'Cannot attack; captured or killed when an enemy military unit enters its tile unless escorted.','Can link with a military and a support unit.']]]],
  ['Air','air',[
   ['biplane',['Fighter: patrol a tile to intercept air attacks within range; no enemy unit may enter the patrolled tile.','Can strike ground units and dogfight other planes.','B:Combat 75, ranged 70.']],
