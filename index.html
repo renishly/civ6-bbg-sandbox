@@ -1356,15 +1356,15 @@ function renderLeft(){
   const groups=[['Land',[['Melee',['infantry','mech_inf']],['Anti-cavalry',['at_crew','modern_at']],['Ranged',['machine_gun']],['Siege',['artillery','rocket_art']],['Heavy cavalry',['tank','modern_armor']],['Light cavalry',['helicopter']],['Recon',['spec_ops']],['Giant Death Robot',['gdr']]]],
    ['Support',[['Anti-air',['aa_gun','mobile_sam']],['Siege support',['obs_balloon','drone']],['Healing & supply',['medic','convoy']],['Engineering',['engineer']],['Great People',['general']]]],
    ['Air',[['Fighters',['biplane','fighter','jet_fighter']],['Bombers',['bomber','jet_bomber']]]]];
-  L.append(h('div',{class:'ihead'},h('button',{class:'ibtn',title:'Unit quirks and special moves',onclick:showUnitInfo},'i')),h('div',{class:'muted small'},'⚙ production · 💰 gold · '+RESLEG),...(vrOn()?[h('h3',null,'VS Rand'),h('div',{class:'small',style:`color:${COLL[S.gm.side]}`},`Placing for ${S.names[S.gm.side]} in your city center / encampment (aircraft: city center / aerodrome) · ${(syncLedger(),S.led[S.gm.side].prod).toLocaleString()} / ${vrCap(S.gm.vr,S.turn).toLocaleString()} ⚙ used`)]
-   :[h('h3',null,'Place for'),h('div',{class:'row'},...[0,1].map(p=>h('button',{class:ui.place.o===p?'on':'',style:`border-left:4px solid ${COL[p]}`,onclick:()=>{ui.place.o=p;renderLeft()}},S.names[p])))]));
+  L.append(h('div',{class:'ihead'},h('button',{class:'ibtn',title:'Unit quirks and special moves',onclick:showUnitInfo},'i')),h('div',{class:'muted small'},'⚙ production · 💰 gold · '+RESLEG),...(vrOn()?[h('h3',null,'VS Rand')]:[]),...(!vrOn()||S.gm.vr.manual?[h('h3',null,'Place for'),h('div',{class:'row'},...[0,1].map(p=>h('button',{class:ui.place.o===p?'on':'',style:`border-left:4px solid ${COL[p]}`,onclick:()=>{ui.place.o=p;renderLeft()}},S.names[p])))]:[]),
+   ...(vrOn()?[h('div',{class:'small',style:`color:${COLL[placeSide()]};margin-top:4px`},`Placing for ${S.names[placeSide()]} in ${placeSide()===S.gm.side?'your':'its'} city center / encampment (aircraft: city center / aerodrome) · ${(syncLedger(),S.led[placeSide()].prod).toLocaleString()} / ${vrCap(S.gm.vr,S.turn).toLocaleString()} ⚙ used`)]:[]));
   ui.pform=ui.pform||{};const FMUL=f=>f===1?R.corpsCost:f===2?R.armyCost:1;
   const ucost=(id,f=0)=>{const c0=UC[id];if(!c0||!c0[0])return h('span',{class:'uc'},'not buildable');const c=[Math.round(c0[0]*FMUL(f)),Object.fromEntries(Object.entries(c0[1]).map(([k,v])=>[k,v*(f+1)])),c0[2],c0[3]];
    const ck=t=>h('span',{class:'ck'},t),rs=r=>Object.keys(r).filter(k=>r[k]).map(k=>r[k]+' '+RESI[k]);
    const up=[...rs(c[1])].map(x=>'· '+x),upk=rs(c[3]).map(x=>'+ '+x);
    const l1=[c[0]+' ⚙','· '+(c[0]*R.goldPerProd).toLocaleString()+' 💰',...up],l2=['upkeep '+c[2]+' 💰',...upk];l2[l2.length-1]+=' /turn';
    return h('span',{class:'uc'},h('span',{class:'ul'},...l1.flatMap((t,i)=>i?[' ',ck(t)]:[ck(t)])),h('span',{class:'dv'}),h('span',{class:'ul'},...l2.flatMap((t,i)=>i?[' ',ck(t)]:[ck(t)])))};
-  const vrL=vrOn()?(syncLedger(),{used:S.led[S.gm.side].prod,cap:vrCap(S.gm.vr,S.turn)}):null;
+  const vrL=vrOn()?(syncLedger(),{used:S.led[placeSide()].prod,cap:vrCap(S.gm.vr,S.turn)}):null;
   const ub=id=>{const ban=vrL&&vrBan(id,S.gm.vr),over=vrL&&!ban&&vrL.used+prodCost(id,UT[id].air?0:(ui.pform[id]||0))>vrL.cap;
    return h('button',{class:(ui.place.t===id?'on':'')+(over?' overcap':''),...(ban?{disabled:''}:{}),title:ban?ban:over?`Over the cap: ${vrL.used.toLocaleString()} used + ${prodCost(id,UT[id].air?0:(ui.pform[id]||0))} > ${vrL.cap.toLocaleString()} ⚙ this turn`:UT[id].n+(UC[id]&&UC[id][0]?' — '+UC[id][0]+' production or '+UC[id][0]*R.goldPerProd+' gold (Online speed)'+(Object.keys(UC[id][1]).length?', needs '+resName(UC[id][1]):'')+'; upkeep '+UC[id][2]+' gold'+(Object.keys(UC[id][3]).length?' + '+resName(UC[id][3]):'')+' per turn':''),onclick:()=>{ui.place.t=id;renderLeft()}},ucost(id,ui.pform[id]||0),UT[id].n.replace('Mechanized','Mech.').replace('Observation','Obs.').replace('Rocket Artillery','Rocket Art.').replace('Giant Death Robot','GDR').replace('Military Engineer','Mil. Engineer'))};
   // cost line goes under the name
@@ -1654,9 +1654,9 @@ function placeErr(t,o,k,form){
  const d=UT[t],tt=T(k);if(!tt)return'Off the map';
  const vr=vrOn();
  if(vr){const pl=S.gm.side,c=cityAtCenter(k),e=encAt(k),a=aeroAt(k);
-  if(o!==pl)return`VS Rand: you only place ${S.names[pl]} units (you still move and fight for both sides)`;
-  if(d.air){if(!((c&&c.o===o)||(a&&a.o===o)))return'VS Rand: aircraft are built in your city center or aerodrome'}
-  else if(!((c&&c.o===o)||(e&&e.o===o)))return'VS Rand: units are built in your city center or encampment';
+  if(o!==pl&&!vr.manual)return`VS Rand: you only place ${S.names[pl]} units (you still move and fight for both sides)`;
+  if(d.air){if(!((c&&c.o===o)||(a&&a.o===o)))return`VS Rand: aircraft are built in ${o===pl?'your':S.names[o]+'\'s'} city center or aerodrome`}
+  else if(!((c&&c.o===o)||(e&&e.o===o)))return`VS Rand: units are built in ${o===pl?'your':S.names[o]+'\'s'} city center or encampment`;
   if(t==='general'&&(vr.gg[o]||0)>=1)return'VS Rand: one Great General per side';
   {const b=vrBan(t,vr);if(b)return'VS Rand: '+b}
   syncLedger();const cost=prodCost(t,form),cap=vrCap(vr,S.turn),used=S.led[o].prod;
@@ -1671,7 +1671,7 @@ function placeErr(t,o,k,form){
 /* sp = {t, o, form, pr, era}. Placed units count as built this turn (cost ledger, production cap). */
 function placeUnit(sp,k,verb){const er=placeErr(sp.t,sp.o,k,sp.form||0);if(er)return flash(er);
  act(()=>{const[q,r]=PK(k),d=UT[sp.t];const u=mkUnit(sp.t,sp.o,q,r);if(sp.form&&!d.air&&landMil(u)){u.form=sp.form;u.direct=true}
-  if(sp.pr&&sp.pr.length)u.pr=[...sp.pr];if(sp.era)u.era=sp.era;u.mp=maxMP(u);u.atk=attacksPer(u);S.units.push(u);ui.sel=u.id;
+  if(sp.pr&&sp.pr.length)u.pr=[...sp.pr];if(sp.era)u.era=sp.era;u.mp=maxMP(u);u.atk=attacksPer(u);u.mn=1;S.units.push(u);ui.sel=u.id;
   if(sp.t==='general'&&vrOn())S.gm.vr.gg[sp.o]=(S.gm.vr.gg[sp.o]||0)+1;
   for(const x of S.units)if(!x.moved&&!x.acted){x.mp=maxMP(x)}
   push((verb||'Place')+' '+S.names[sp.o]+' '+d.n+(u.form?u.form===1?' corps':' army':'')+(stacked(u)?' (stacked)':''))})}
@@ -1679,7 +1679,7 @@ function clickUnits(k){
  const p=ui.place;
  if(p.t==='select'){const st=stackOrder(k);if(!st.length){ui.sel=null;refresh();return}if(lastClick===k)cycleIdx=(cycleIdx+1)%st.length;else cycleIdx=0;lastClick=k;ui.sel=st[cycleIdx].id;ui.city=null;refresh();return}
  if(p.t==='erase')return eraseAt(k);
- const d=UT[p.t],o=vrOn()?S.gm.side:p.o;
+ const d=UT[p.t],o=placeSide();
  placeUnit({t:p.t,o,form:!d.air&&LANDMIL.has(d.c)?(ui.pform&&ui.pform[p.t])||0:0},k)}
 /* ⌘C / ⌘V (desktop): copy the selected unit, paste a fresh copy (same type, side, corps/army, promotions) on the tile under the pointer */
 function copyUnit(){const u=selU();if(!u)return flash('Select a unit to copy');ui.clip={t:u.t,o:u.o,form:isAir(u)?0:(u.form||0),pr:[...(u.pr||[])],era:u.era};note('Copied '+nm(u)+(u.form?u.form===1?' corps':' army':'')+' · ⌘V pastes it on the tile under the pointer')}
@@ -1834,7 +1834,7 @@ const VR_W={infantry:1,mech_inf:1,at_crew:.7,modern_at:.7,machine_gun:.6,artille
  aa_gun:1,mobile_sam:1,obs_balloon:.35,drone:.6,medic:.6,convoy:.5,engineer:.4,biplane:.9,fighter:1,jet_fighter:1,bomber:.8,jet_bomber:.8};
 const VR_MIX=[[5,3,2],[6,2,2],[6,3,1]];
 let VRP={};// build queues: setup id -> [[unit type, 'e'|'c'], ...]
-function gmDefault(){return{side:0,vr:{on:false,cap:4000,growth:200,dyn:false,every:5,pct:20}}}
+function gmDefault(){return{side:0,vr:{on:false,cap:4000,growth:200,dyn:false,every:5,pct:20,manual:false}}}
 const vrOn=()=>S.gm&&S.gm.vr.on&&S.gm.vr.sid?S.gm.vr:null;
 const vrCity=o=>S.cities.find(c=>c.orig===o);
 const vrN=cap=>Math.max(0,Math.min(1,(cap-VR.capMin)/(VR.capMax-VR.capMin)));
@@ -1908,7 +1908,16 @@ function vrSpawn(t,o,at){const c=vrCity(o);if(!c||c.o!==o)return null;let k;
  else k=at==='e'&&c.enc?K(c.enc.q,c.enc.r):K(c.q,c.r);
  const[q,r]=PK(k),u=mkUnit(t,o,q,r);S.units.push(u);if(t==='engineer')S.gm.vr.engMade=(S.gm.vr.engMade||0)+1;return u}
 /* the opponent decides what to build first, then waits until the cap leaves room for it */
-function vrProduce(){const vr=S.gm.vr,o=1-S.gm.side,c=vrCity(o);if(!c||c.o!==o)return[];const Q=VRP[vr.sid]=VRP[vr.sid]||[],made=[];
+/* side whose units are being placed: normally only yours; with vr.manual ("Place both armies myself") the one picked in the Units tab */
+const placeSide=()=>vrOn()&&!S.gm.vr.manual?S.gm.side:ui.place.o;
+/* Tick: the opponent stops building at random and you place its units, within the same limits. On turn 1 its random starting
+   army is cleared (and refunded) so its cap is free; later its army stays. Untick: random building resumes (turn 1: at once, same queue). */
+function vrManual(on){const vr=S.gm.vr,op=1-S.gm.side;vr.manual=on;let l='VS Rand: '+(on?'you place both armies':S.names[op]+' builds at random again');
+ if(vrOn()&&S.turn===1){
+  if(on){let n=0;for(const x of S.units.filter(u=>u.o===op&&!u.mn&&u.t!=='general')){refundUnit(x);removeUnit(x);n++}vr.pi=0;vr.engMade=0;ui.place.o=op;if(n)l+=` · ${n} random ${S.names[op]} units cleared`}
+  else{const m=vrProduce();if(m.length)l+=' · builds '+madeStr(m)}}
+ if(!on)ui.place.o=S.gm.side;push(l)}
+function vrProduce(){const vr=S.gm.vr,o=1-S.gm.side,c=vrCity(o);if(vr.manual||!c||c.o!==o)return[];const Q=VRP[vr.sid]=VRP[vr.sid]||[],made=[];
  for(let g=0;g<400;g++){if(!Q[vr.pi])Q[vr.pi]=[vrChoose(o),c.enc&&Math.random()<.5?'e':'c'];const[t,at]=Q[vr.pi];
   syncLedger();if(S.led[o].prod+UC[t][0]>vrCap(vr,S.turn))break;
   vr.pi++;if(vrSpawn(t,o,at))made.push(t)}
@@ -1932,7 +1941,7 @@ function vrSetup(label){const G_=S.gm,vr=G_.vr,pl=G_.side,op=1-pl;
  const era=ERAS[vrEra(vr)];
  for(const[o,k]of[[op,oc.enc&&Math.random()<.5?K(oc.enc.q,oc.enc.r):K(oc.q,oc.r)],[pl,K(pc.q,pc.r)]]){const[q,r]=PK(k),g=mkUnit('general',o,q,r);g.era=era;S.units.push(g);vr.gg[o]=1}
  const made=vrProduce();ui.sel=null;ui.city=null;ui.action=null;ui.place.o=pl;
- push((label||'VS Rand setup')+` · ${S.names[op]} builds ${made.length} units`,true)}
+ push((label||'VS Rand setup')+(vr.manual?' · you place both armies':` · ${S.names[op]} builds ${made.length} units`),true)}
 /* checkbox: first time = setup; later = restrictions back on, cap raised so the side that spent the most still fits */
 function vrEnable(on){const vr=S.gm.vr;
  if(!on){vr.on=false;return push('VS Rand off (sandbox rules)')}
@@ -1953,7 +1962,8 @@ function renderModes(){
  const card=h('div',{class:'gmcard'+(live?' on':'')},
   h('div',{class:'gmh'},h('label',{class:'ck'},h('input',{type:'checkbox',...(vr.on?{checked:''}:{}),onchange:e=>act(()=>vrEnable(e.target.checked))}),h('b',null,'VS Rand')),h('span',{class:'sp'}),
    vr.on?h('button',{title:'Shuffle: start again from turn 1 with a new random setup',onclick:()=>{if(confirm('Re-roll VS Rand from turn 1? (⌘Z undoes it)'))act(()=>vrSetup('VS Rand shuffled'))}},'🎲 Shuffle'):null),
-  h('div',{class:'muted small'},`${S.names[op]} gets a random encampment, aerodrome, railroad and army; you build ${S.names[pl]}'s. Terrain is never touched.`),
+  h('div',{class:'muted small'},vr.manual?`${S.names[op]} gets a random encampment, aerodrome and railroad; you place the units of both armies. Terrain is never touched.`:`${S.names[op]} gets a random encampment, aerodrome, railroad and army; you build ${S.names[pl]}'s. Terrain is never touched.`),
+  h('label',{class:'ck small',title:'Same limits for both sides: production cap, era level, one Great General, own city center / encampment / aerodrome'},h('input',{type:'checkbox',...(vr.manual?{checked:''}:{}),onchange:e=>act(()=>vrManual(e.target.checked))}),`Place both armies myself (${S.names[op]}'s units too, same limits)`),
   sl('Production cap','cap',VR.capMin,VR.capMax,250,v=>g(v)+' ⚙',()=>{if(live&&S.turn===1){vrSetup('VS Rand: cap '+g(vr.cap));return true}},[[VR.atomicAt,'Atomic','#7fd4ff'],[VR.infoAt,'Info','#b9a2ff'],[VR.gdrAt,'GDR','#ff9a7a']]),
   h('div',{class:'muted small'},`Total production (FC, not upkeep) each side may have built. Higher = bigger borders and more developed tiles. Era level for both sides: Modern, Atomic from ${g(VR.atomicAt)} ⚙, Information from ${g(VR.infoAt)} ⚙. Each unit line only offers its newest unit at or below that era (the rest are greyed out). GDRs from ${g(VR.gdrAt)} ⚙. On turn 1 a change re-rolls the setup.`),
   sl('Cap growth per turn','growth',0,1000,25,v=>v?'+'+g(v)+' ⚙':'none'),
@@ -1963,16 +1973,16 @@ function renderModes(){
   const st=h('div',{class:'gmst'},!live?h('div',{class:'neg'},'Off: sandbox rules. Ticking it again keeps the board and brings the limits back.'):null,
    h('div',null,`Turn ${S.turn} cap: `,h('b',null,g(cap)+' ⚙'),vrGrowth(vr,S.turn)?` (+${g(vrGrowth(vr,S.turn))} next turn)`:''),
    ...[pl,op].map(o=>h('div',{style:`color:${COLL[o]}`},`${S.names[o]}${o===pl?' (you)':''}: ${g(S.led[o].prod)} / ${g(cap)} ⚙ used`)),
-   nx?h('div',null,`${S.names[op]} next: ${UT[nx].n} (${UC[nx][0]} ⚙, `+(S.led[op].prod+UC[nx][0]<=cap?'fits now)':`needs ${g(S.led[op].prod+UC[nx][0]-cap)} more)`)):null,
+   vr.manual?h('div',null,`${S.names[op]}'s units: placed by you (Units tab → Place for)`):nx?h('div',null,`${S.names[op]} next: ${UT[nx].n} (${UC[nx][0]} ⚙, `+(S.led[op].prod+UC[nx][0]<=cap?'fits now)':`needs ${g(S.led[op].prod+UC[nx][0]-cap)} more)`)):null,
    h('div',null,`Era level: ${ERAN[vrEra(vr)]}`+(vrEra(vr)<6?` · ${ERAN[vrEra(vr)+1]} at ${g(vrEra(vr)===4?VR.atomicAt:VR.infoAt)} ⚙`:'')+` · GDRs ${vrCap(vr,S.turn)>=VR.gdrAt?'allowed':'from '+g(VR.gdrAt)+' ⚙'}`),
-   h('div',{class:'muted'},`Mix land · air · support: aim ${vr.ratio.map(x=>(x*10).toFixed(1)).join(' · ')}, now ${cnt.join(' · ')}`),
+   h('div',{class:'muted'},`${S.names[op]} mix land · air · support: ${vr.manual?'':'aim '+vr.ratio.map(x=>(x*10).toFixed(1)).join(' · ')+', '}now ${cnt.join(' · ')}`),
    pc?h('div',{class:'muted'},`Your border: ${vrTerr(pc).length} tiles (${S.names[op]} ${oc?vrTerr(oc).length:0}); you may extend ${Math.max(0,vr.claims0[pl]+3-claimsOf(pc))} more`):null,
    live&&S.turn===1&&pc?h('div',{class:(pc.enc&&pc.aero)?'pos':'neg'},`Before ending turn 1: ${pc.enc?'✔':'✘'} Encampment · ${pc.aero?'✔':'✘'} Aerodrome (Terrain → Districts). Your railroad is laid when turn 1 ends.`):null);
   card.append(st)}
  L.append(h('div',{class:'gmcards'},card))}
 
 /* ===================== SETUP ===================== */
-function newGame(N){const og=S&&S.gm;S=newState(N);S.gm=og?{side:og.side,vr:{on:false,cap:og.vr.cap,growth:og.vr.growth,dyn:og.vr.dyn,every:og.vr.every,pct:og.vr.pct}}:gmDefault();R=S.rules;ui.mapSize=N;ui.sel=null;ui.city=null;ui.action=null;hist=[];hi=-1;
+function newGame(N){const og=S&&S.gm;S=newState(N);S.gm=og?{side:og.side,vr:{on:false,cap:og.vr.cap,growth:og.vr.growth,dyn:og.vr.dyn,every:og.vr.every,pct:og.vr.pct,manual:!!og.vr.manual}}:gmDefault();R=S.rules;ui.mapSize=N;ui.sel=null;ui.city=null;ui.action=null;hist=[];hi=-1;
  if(ui.closeN)setCloseness(ui.closeN,true);genRivers(2);riverRoads();S.riverFollow=true;
  push('New '+N+'-hex map'+(S.close&&S.close.a+S.close.b?` (cities ${S.close.a+S.close.b} closer)`:''),true)}
 function demo(){
