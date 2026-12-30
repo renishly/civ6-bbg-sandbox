@@ -106,6 +106,8 @@ kbd{background:#2b3039;border:1px solid var(--ln);border-radius:3px;padding:0 4p
 /* layout order on desktop: sidebar | map | panel (the sheet wrapper is transparent) */
 #sheet{display:contents}#left{order:0}#mapwrap{order:1}#right{order:2}#sheetbar,#zoomctl{display:none}
 #zoomctl{position:absolute;right:8px;bottom:8px;flex-direction:column;gap:6px;z-index:4}#zoomctl button{width:40px;height:40px;font-size:20px;border-radius:8px;background:#252a33e6;padding:0}
+body:not(.phone) #zoomctl :is([data-z=undo],[data-z=redo],.zsep){display:none}body:not(.phone) #zoomctl button{width:32px;height:32px;font-size:17px}
+body.panning,body.panning *{cursor:grabbing!important}
 canvas{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* ===== phone layout (body.phone is set from the screen size): map on top, one switchable panel below (portrait) or beside it (landscape) ===== */
 body.phone{height:100dvh;-webkit-text-size-adjust:100%}
@@ -113,7 +115,7 @@ body.phone #top{flex-wrap:nowrap;overflow-x:auto;gap:5px;padding:5px 6px;padding
 body.phone #top>*{flex-shrink:0}body.phone #top .sep,body.phone #top strong,body.phone #fold,body.phone .kb{display:none}
 body.phone #top button{min-height:36px;padding:4px 9px}body.phone #turnbox{min-width:0;font-size:12px}
 body.phone #main{flex-direction:column;height:calc(100dvh - var(--toph,45px))}
-body.phone #mapwrap{flex:1 1 auto;min-height:0;min-width:0}body.phone #zoomctl{display:flex}body.phone #tip{display:none!important}
+body.phone #mapwrap{flex:1 1 auto;min-height:0;min-width:0}body.phone #zoomctl,body.zoomed #zoomctl{display:flex}body.phone #tip{display:none!important}
 body.phone #sheet{order:2;display:flex;flex-direction:column;flex:0 0 auto;height:46%;background:var(--pn);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom);min-height:0}
 body.phone #sheetbar{display:flex;gap:4px;padding:5px 6px;border-bottom:1px solid var(--ln)}body.phone #sheetbar button{flex:1;min-height:34px}body.phone #shmin{flex:0 0 44px}
 body.phone #left,body.phone #left.folded,body.phone #right{display:flex;flex-direction:column;width:auto!important;flex:1 1 auto;min-height:0;border:0}body.phone #left{display:block}
@@ -1060,7 +1062,8 @@ function layout(){
  cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px';cx.setTransform(dpr,0,0,dpr,0,0);
  let mnx=INF,mxx=-INF,mny=INF,mxy=-INF;for(const k in S.tiles){const[q,r]=PK(k);const x=SQ3*(q+r/2),y=1.5*r;mnx=Math.min(mnx,x);mxx=Math.max(mxx,x);mny=Math.min(mny,y);mxy=Math.max(mxy,y)}
  const s0=Math.max(10,Math.min((w-30)/(mxx-mnx+SQ3),(h-30)/(mxy-mny+2))),s=s0*G.zoom;G.cmx=(mnx+mxx)/2;G.cmy=(mny+mxy)/2;
- G.panx=Math.max(-w/2*G.zoom,Math.min(w/2*G.zoom,G.panx));G.pany=Math.max(-h/2*G.zoom,Math.min(h/2*G.zoom,G.pany));// keep the map on screen
+ const pl=Math.min(G.zoom/2,G.zoom-1);G.panx=Math.max(-w*pl,Math.min(w*pl,G.panx));G.pany=Math.max(-h*pl,Math.min(h*pl,G.pany));// keep the map on screen; the limit shrinks to 0 at zoom 1, so zooming out ends centered without a jump
+ document.body.classList.toggle('zoomed',G.zoom>1);
  G.s=s;G.ox=w/2-s*G.cmx+G.panx;G.oy=h/2-s*G.cmy+G.pany;G.w=w;G.h=h}
 /* Zoom around a screen point (pinch, zoom buttons); 1 = fit the whole map */
 function zoomAt(z,px,py){z=Math.max(1,Math.min(5,z));const wx=(px-G.ox)/G.s,wy=(py-G.oy)/G.s,s=G.s/G.zoom*z;G.zoom=z;if(z===1){G.panx=0;G.pany=0}else{G.panx=px-wx*s-(G.w/2-s*G.cmx);G.pany=py-wy*s-(G.h/2-s*G.cmy)}layout();draw()}
@@ -1324,6 +1327,7 @@ function renderLeft(){
   `<p>Click one of your units to select it. <b>White</b> tiles are reachable (number = MP left), <b>red</b> tiles are attackable. Hover a red tile for the combat preview. Melee units can move and attack in one order. Click an adjacent friendly unit of the same kind (<b>green</b>) to swap places; a fortified unit or one with no movement left can't be swapped.</p>
   <p>Click a city or encampment to make a <b>city strike</b> (range ${R.cityRange}). Click a tile again to cycle through a stack (military → support → civilian → aircraft).</p>
   <p>Aircraft sit in their base (city center, aerodrome, airstrip) — select via the base tile. Use <b>Rebase</b>, <b>Patrol</b>, or click a red tile to strike. Patrolling fighters intercept, AA units cover 1 hex.</p>
+  <p><b>Board:</b> ${PHONEQ.matches?'pinch to zoom, drag to move it':'scroll to zoom in and out, drag to move it once zoomed in. With a terrain brush, hold <kbd>Space</kbd> (or use the middle mouse button) while dragging'}.</p>
   <p><b>Two clicks:</b> the first click on a target draws the path / attack arrow and the preview, the second click (or <kbd>Enter</kbd>) carries it out.</p><p><kbd>Esc</kbd> cancel / deselect · <kbd>F</kbd> fortify · <kbd>⇧ Enter</kbd> end turn · <kbd>←</kbd>/<kbd>→</kbd> history · <kbd>P</kbd> <kbd>T</kbd> <kbd>U</kbd> <kbd>C</kbd> <kbd>R</kbd> <kbd>G</kbd> tabs · <kbd>⌘Z</kbd> undo · <kbd>⌘⇧Z</kbd> redo · <kbd>⌘C</kbd>/<kbd>⌘V</kbd> copy / paste a unit</p>`}),
   h('h3',null,'Legend'),h('div',{class:'small legend',html:`<span>● combat</span><span>■ support</span><span>▲ aircraft</span><span style="color:#ffd54a">● gold ring = Great General</span><br><span style="color:#5ec8e6">▬ walls</span><span style="color:#5fc46d">▬ HP</span><span>F1/F2 fortified</span><span>★ corps ★★ army</span><br><span>⚔ city strength ➹ city ranged</span><br><span>▭ solid outline = ranged reach; tiles hidden by woods, hills or mountains are left out</span><br><span class="muted">🔊 Sounds edited from the Lichess “lisp” set by <a href="https://lichess.org/@/EdinburghCollective" target="_blank" rel="noopener">EdinburghCollective</a>, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></span>`}),
   h('h3',null,'Players'),...[0,1].map(p=>h('div',{class:'row'},h('span',{class:'dot',style:`display:inline-block;width:12px;height:12px;border-radius:50%;background:${COL[p]}`}),h('input',{value:S.names[p],style:'width:120px',onchange:e=>{S.names[p]=e.target.value||S.names[p];act(()=>push('Rename player'))}}))));
@@ -1560,7 +1564,7 @@ function renderHist(){
 
 /* ===================== INPUT ===================== */
 let lastClick=null,cycleIdx=0,paintLabel=null;
-cv.addEventListener('mousemove',e=>{const k=pick(e.offsetX,e.offsetY);
+cv.addEventListener('mousemove',e=>{if(MP&&MP.moved)return;const k=pick(e.offsetX,e.offsetY);
  if(ui.drag&&k&&ui.tab==='terrain')paint(k,e);
  if(k!==ui.hover){ui.hover=k;draw();renderSel();tip(e)}else tip(e)});
 cv.addEventListener('mouseleave',()=>{ui.hover=null;document.getElementById('tip').style.display='none';draw();renderSel()});
@@ -1572,8 +1576,30 @@ function endDrag(){if(ui.drag){ui.drag=false;if(paintLabel)push(paintLabel,false
 /* right-click (long-press on touch): delete the top unit in the Units tab, otherwise cancel / deselect */
 function altAt(k){if(ui.tab==='units'&&k)eraseAt(k)
  else{ui.sel=null;ui.city=null;ui.action=null;refresh()}}
-cv.addEventListener('mousedown',e=>{if(e.button!==0)return;pressAt(pick(e.offsetX,e.offsetY),e)});
-window.addEventListener('mouseup',endDrag);
+/* Mouse: a click acts on release, so that dragging can move the zoomed board. Terrain brushes still paint at once; there, Space+drag or the middle button moves the board. */
+let MP=null,spaceDown=false;
+cv.addEventListener('mousedown',e=>{const force=e.button===1||(e.button===0&&spaceDown);if(e.button!==0&&!force)return;
+ if(ui.drag||MP)return;const k=pick(e.offsetX,e.offsetY);if(force)e.preventDefault();else if(paintBrush())return pressAt(k,e);
+ MP={x:e.clientX,y:e.clientY,b:e.button,k,force,moved:false}});
+function endPan(){MP=null;document.body.classList.remove('panning')}
+window.addEventListener('mousemove',e=>{if(!MP)return;if(!e.buttons)return endPan();const dx=e.clientX-MP.x,dy=e.clientY-MP.y;
+ if(!MP.moved){if(G.zoom<=1||Math.hypot(dx,dy)<=5)return;MP.moved=true;document.body.classList.add('panning');document.getElementById('tip').style.display='none'}
+ MP.x=e.clientX;MP.y=e.clientY;G.panx+=dx;G.pany+=dy;layout();draw()});
+window.addEventListener('mouseup',e=>{endDrag();if(!MP||e.button!==MP.b)return;const m=MP;endPan();if(m.moved||m.force)return;
+ const r=cv.getBoundingClientRect();if(m.k&&pick(e.clientX-r.left,e.clientY-r.top)===m.k)pressAt(m.k,{type:'mousedown',offsetX:e.clientX-r.left,offsetY:e.clientY-r.top})});
+window.addEventListener('blur',()=>{spaceDown=false;endPan()});
+/* Space is only taken over while the pointer is on the board and no text field is in use */
+const spaceKey=e=>e.code==='Space'&&!['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName);
+window.addEventListener('keydown',e=>{if(spaceKey(e)&&(spaceDown||cv.matches(':hover'))){e.preventDefault();spaceDown=true}});
+window.addEventListener('keyup',e=>{if(e.code==='Space'&&spaceDown){e.preventDefault();spaceDown=false}});
+/* Wheel, two-finger scroll or trackpad pinch: zoom around the pointer */
+function wheelZoom(z,e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;zoomAt(z,x,y);
+ if(MP&&MP.moved)return;const k=pick(x,y);if(k!==ui.hover){ui.hover=k;draw();renderSel()}tip({offsetX:x,offsetY:y})}
+cv.addEventListener('wheel',e=>{e.preventDefault();const d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);if(!d)return;
+ wheelZoom(G.zoom*Math.exp(-Math.max(-150,Math.min(150,d*(e.ctrlKey?6:1)))*.0018),e)},{passive:false});
+let gz=1;// Safari on Mac reports a trackpad pinch as gesture events
+cv.addEventListener('gesturestart',e=>{e.preventDefault();gz=G.zoom});
+cv.addEventListener('gesturechange',e=>{e.preventDefault();if(!TP.mode)wheelZoom(gz*e.scale,e)});
 cv.addEventListener('contextmenu',e=>{e.preventDefault();altAt(pick(e.offsetX,e.offsetY))});
 /* ===================== TOUCH =====================
    tap = click · drag = pan (or paint with a terrain brush) · two fingers = pinch zoom and pan · long-press = right-click */
@@ -1593,7 +1619,7 @@ cv.addEventListener('touchmove',e=>{e.preventDefault();const p=tpts(e);
  if(!TP.moved&&Math.hypot(dx,dy)>9){TP.moved=true;clearTimeout(TP.lp)}
  if(TP.moved&&G.zoom>1){G.panx=TP.pan0[0]+dx;G.pany=TP.pan0[1]+dy;layout();draw()}},{passive:false});
 cv.addEventListener('touchend',e=>{e.preventDefault();if(e.touches.length)return;clearTimeout(TP.lp);
- if(TP.mode==='one'){if(TP.paint){endDrag();ui.hover=null;draw()}else if(!TP.moved&&TP.k){ui.hover=TP.k;pressAt(TP.k,{type:'mousedown'})}}
+ if(TP.mode==='one'){if(TP.paint){endDrag();ui.hover=null;draw()}else if(!TP.moved&&TP.k){ui.hover=TP.k;pressAt(TP.k,{type:'mousedown',offsetX:TP.x0,offsetY:TP.y0})}}
  TP.mode=null},{passive:false});
 cv.addEventListener('touchcancel',()=>{clearTimeout(TP.lp);endDrag();TP.mode=null});
 document.getElementById('zoomctl').onclick=e=>{const z=e.target.dataset&&e.target.dataset.z;if(!z)return;if(z==='undo')return undo();if(z==='redo')return redo();if(z==='fit')zoomAt(1,0,0);else zoomAt(G.zoom*(z==='in'?1.5:1/1.5),G.w/2,G.h/2)};
@@ -1812,8 +1838,8 @@ function setSheet(m){const b=document.body;b.classList.remove('sh-tools','sh-sel
 function syncSheetBar(){document.getElementById('shtools').textContent=SHLAB[ui.tab]||'Tools';document.getElementById('shmin').textContent=document.body.classList.contains('sh-min')?'▴':'▾'}
 document.getElementById('sheetbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='shmin'){document.body.classList.toggle('sh-min');syncSheetBar();layout();draw()}else setSheet(b.dataset.m)};
 const PHONEQ=matchMedia('(max-width:760px), (max-height:500px) and (pointer:coarse)'),LANDQ=matchMedia('(orientation:landscape)');
-function applyPhone(){const ph=PHONEQ.matches,b=document.body;b.classList.toggle('phone',ph);b.classList.toggle('land',ph&&LANDQ.matches);
- if(ph&&!ui.sheet)setSheet(ui.tab==='play'?'sel':'tools');if(!ph){G.zoom=1;G.panx=G.pany=0}syncSheetBar();layout();draw()}
+function applyPhone(){const ph=PHONEQ.matches,b=document.body,was=b.classList.contains('phone');b.classList.toggle('phone',ph);b.classList.toggle('land',ph&&LANDQ.matches);
+ if(ph&&!ui.sheet)setSheet(ui.tab==='play'?'sel':'tools');if(!ph&&was){G.zoom=1;G.panx=G.pany=0}syncSheetBar();layout();draw()}
 PHONEQ.addEventListener('change',applyPhone);LANDQ.addEventListener('change',applyPhone);
 window.addEventListener('resize',()=>{layout();draw()});
 
